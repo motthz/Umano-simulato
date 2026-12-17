@@ -2,6 +2,8 @@
 
 Una persona simulata, mossa da un modello linguistico, che parte senza sapere nulla: non sa chi è, come si chiama, né dove si trova, e non sa di essere una simulazione. Ha un corpo, emozioni, memoria, obiettivi e una storia che si racconta, e impara tutto vivendo.
 
+Ogni persona nasce vuota: i ricordi, il nome e il carattere non stanno nel codice ma nel suo stato (`u.stato`), che salvi dove vuoi. Se riusi `umano.js` in un altro progetto nasce una persona nuova, che non sa nulla di quelle già vissute altrove.
+
 Tutto il codice sta in `umano.js` e non dipende da nessun mondo: il mondo gli passa ciò che sente e le azioni possibili, lui risponde con ciò che pensa, prova, dice e fa. Viene messo alla prova nella simulazione "La foresta".
 
 ## Cosa simula
@@ -15,6 +17,7 @@ Tutto il codice sta in `umano.js` e non dipende da nessun mondo: il mondo gli pa
 
 ## Come si usa
 
+0. Nel browser includi `<script src="umano.js"></script>` (trovi `Umano` in `window`); in Node usa `import { Umano } from './umano.js'`.
 1. Scrivi una funzione `chiedi(prompt)` che manda il prompt al modello e restituisce il JSON della risposta.
 2. Crea la persona con `new Umano()` (oppure passagli uno stato salvato) e dalle un carattere con `Umano.promptPersonalita()` e `impostaPersonalita()`.
 3. A ogni passo descrivi il mondo in `promptDecisione({ luogo, luoghi, azioni, sensazioni, ora, compagno, premessa })`, applica la risposta e fai passare il tempo con `vivi(minuti, ambiente)`.

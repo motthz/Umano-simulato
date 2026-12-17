@@ -3,7 +3,7 @@
 // lui risponde con ciò che pensa, prova, dice e fa.
 //
 // Uso minimo:
-//   import { Umano } from './umano.js';
+//   import { Umano } from './umano.js';   (Node)  ·  <script src="umano.js"></script> → window.Umano (browser)
 //   const u = new Umano();                                         // oppure new Umano(statoSalvato)
 //   u.impostaPersonalita(await chiedi(Umano.promptPersonalita({ contesto: 'si sveglierà senza memoria in una foresta' })));
 //   const d = await chiedi(u.promptDecisione({ ... }));            // chiedi = funzione tua che manda il prompt e restituisce il JSON
@@ -16,7 +16,7 @@ const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 const num = (v, a, b) => clamp(Math.round(+v), a, b);
 const str = (v, n) => String(v ?? '').slice(0, n);
 
-export function statoIniziale() {
+function statoIniziale() {
   return {
     nome: '', pers: null,
     corpo: { fame: 60, sete: 52, energia: 72, calore: 45, salute: 92, compagnia: 40 },
@@ -31,7 +31,7 @@ export function statoIniziale() {
   };
 }
 
-export class Umano {
+class Umano {
   constructor(stato) {
     const base = statoIniziale();
     this.stato = Object.assign(base, stato || {});
@@ -152,7 +152,7 @@ Luoghi raggiungibili: ${Object.entries(w.luoghi || {}).filter(([k]) => k !== w.l
 Cosa può fare ora: ${Object.entries(w.azioni || {}).map(([k, v]) => `${k} = ${v}`).join('; ')}.
 
 Prima valuta dentro di te 2 o 3 possibilità, come fa una persona (anche in modo irrazionale o emotivo), poi scegli. Decidi cosa pensa e fa adesso e per quanti minuti. Rispondi SOLO con JSON:
-{"pensiero":"monologo interiore, 1-3 frasi","scena":"ciò che si vede fare, in terza persona, una o due frasi concrete","azione":"una delle azioni","luogo":"se si sposta","durata":minuti,"parole":"ciò che dice ad alta voce, o vuoto","emozione":"una o due parole","emozioni":{"paura":0,"tristezza":0,"gioia":0,"rabbia":0,"curiosita":0,"solitudine":0,"speranza":0,"tenerezza":0,"vergogna":0,"meraviglia":0},"credenza":"o vuoto","domanda":"o vuoto","intenzione":"breve","legame":"cosa prova ora per ${comp}, o vuoto","sogno":"se va a dormire, o vuoto","nome":"il nome che si dà se lo sceglie ora, o vuoto","deliberazione":"le possibilità soppesate, 1-2 frasi","episodio":{"testo":"il momento come lo ricorderà, in prima persona","importanza":1},"fatto":"o vuoto","obiettivo":"il suo obiettivo immediato","progetto":"o vuoto","fiducia":0,"affetto":0,"momento_compagno":"o vuoto","nome_luogo":{"luogo":"","nome":""},"creazione":"se crea qualcosa, cosa","umore":{"valenza":0,"attivazione":0}}
+{"pensiero":"monologo interiore, 1-3 frasi","scena":"ciò che si vede fare, in terza persona, una o due frasi concrete","azione":"una delle azioni","luogo":"se si sposta","oggetto":"se l’azione riguarda un oggetto o un cibo, quale","durata":minuti (realistici: bere 5, raccogliere legna 40, dormire di notte anche 400),"parole":"ciò che dice ad alta voce, o vuoto","emozione":"una o due parole","emozioni":{"paura":0,"tristezza":0,"gioia":0,"rabbia":0,"curiosita":0,"solitudine":0,"speranza":0,"tenerezza":0,"vergogna":0,"meraviglia":0},"credenza":"o vuoto","domanda":"o vuoto","intenzione":"breve","legame":"cosa prova ora per ${comp}, o vuoto","sogno":"se va a dormire, o vuoto","nome":"il nome che si dà se lo sceglie ora, o vuoto","deliberazione":"le possibilità soppesate, 1-2 frasi","episodio":{"testo":"il momento come lo ricorderà, in prima persona","importanza":1},"fatto":"o vuoto","obiettivo":"il suo obiettivo immediato","progetto":"o vuoto","fiducia":0,"affetto":0,"momento_compagno":"o vuoto","nome_luogo":{"luogo":"","nome":""},"creazione":"se crea qualcosa, cosa","umore":{"valenza":0,"attivazione":0}}
 (importanza 1-10; fiducia e affetto 0-10 e cambiano poco alla volta; valenza -5..5, attivazione 0..10)`;
   }
 
@@ -209,3 +209,6 @@ Consolida: tieni i ricordi importanti o carichi di emozione, fondi i doppioni, l
     if (Array.isArray(r.progetti) && r.progetti.length) m.progetti = r.progetti.map(x => str(x, 160)).slice(0, 3);
   }
 }
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { Umano, statoIniziale };
+if (typeof globalThis !== 'undefined') { globalThis.Umano = Umano; globalThis.statoIniziale = statoIniziale; }
