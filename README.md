@@ -1,24 +1,24 @@
 # Umano simulato
 
-Un essere umano simulato, guidato da Claude, che vive in una foresta in tempo reale. Si sveglia senza memoria e non sa di essere in una simulazione. Ha un corpo, emozioni, memoria, obiettivi e una storia che si racconta. Uno scoiattolo parlante è l'unico tramite con chi lo osserva.
+Una persona simulata, mossa da un modello linguistico, che parte senza sapere nulla: non sa chi è, come si chiama, né dove si trova, e non sa di essere una simulazione. Ha un corpo, emozioni, memoria, obiettivi e una storia che si racconta, e impara tutto vivendo.
 
-## Cosa c'è qui
+Tutto il codice sta in `umano.js` e non dipende da nessun mondo: il mondo gli passa ciò che sente e le azioni possibili, lui risponde con ciò che pensa, prova, dice e fa. Viene messo alla prova nella simulazione "La foresta".
 
-- `foresta/index.html`: la simulazione completa, in un solo file (grafica SVG, suoni, voce, salvataggio).
-- `umano/mente.js`: solo il cervello e le regole del mondo, estratti dalla pagina, pronti da riusare.
-- `CHANGELOG.md`: le migliorie aggiunte nel tempo.
+## Cosa simula
 
-## Come è fatto il cervello
+- **Corpo**: fame, sete, energia, calore, salute, compagnia, bagnato, febbre e ferite, che cambiano minuto per minuto (`vivi`). Lui li sente da dentro (`sensazioniCorpo`) e chi lo guarda li vede da fuori (`aspetto`).
+- **Emozioni e umore**: più emozioni insieme, da 0 a 10, e un umore di fondo (valenza e attivazione) che cambia lentamente.
+- **Memoria**: momenti con importanza ed emozione (`ricorda`), richiamati dal luogo, dalla situazione e dal tempo (`richiama`) e consolidati di notte.
+- **Mente**: convinzioni, domande, identità, obiettivo immediato, progetti, fatti imparati, abilità che migliorano con la pratica, rapporto con un compagno, nomi dati ai luoghi, cose create e autobiografia.
+- **Decisione** (`promptDecisione` e `applicaDecisione`): valuta 2 o 3 possibilità, anche in modo emotivo, poi sceglie cosa fare, cosa dire e per quanto tempo.
+- **Sonno** (`promptRiflessione` e `applicaRiflessione`): rielabora la giornata, riordina i ricordi, aggiorna chi crede di essere e sogna.
 
-- **Stato** (`fresh()` ed `ensure()`): corpo (`n`: fame, sete, energia, calore, salute, compagnia), bagnato, febbre, ferite, inventario, personalità, emozioni, credenze, identità, domande, e `mind` con memoria episodica, fatti appresi, obiettivi e progetti, abilità, rapporto con lo scoiattolo, nomi dei luoghi, creazioni, autobiografia e umore di fondo.
-- **Memoria**: `episode()` salva i momenti con importanza ed emozione; `recall()` richiama quelli legati al luogo, alla situazione e al tempo; `reflect()` li consolida di notte.
-- **Decisione** (`humanPrompt()` e `decide()`): a ogni scelta Claude riceve sensazioni, corpo, mente e ricordi richiamati, valuta 2 o 3 possibilità e risponde in JSON con azione, durata, parole, emozioni e aggiornamenti della mente.
-- **Mondo** (`available()`, `act()`, `step()`, `advance()`): azioni con durata reale, fisiologia minuto per minuto, meteo e luce reali, autopilota (`auto()`) per il tempo in cui nessuno guarda.
-- **Scoiattolo** (`squirrelHears()`, `squirrelRelays()`, `askSquirrel()`, `alerts()`): risponde all'uomo, gira le domande che non sa a chi osserva, riferisce senza mai rivelare la fonte e avvisa quando succede qualcosa.
+## Come si usa
 
-## Riusarlo in un altro progetto
+1. Scrivi una funzione `chiedi(prompt)` che manda il prompt al modello e restituisce il JSON della risposta.
+2. Crea la persona con `new Umano()` (oppure passagli uno stato salvato) e dalle un carattere con `Umano.promptPersonalita()` e `impostaPersonalita()`.
+3. A ogni passo descrivi il mondo in `promptDecisione({ luogo, luoghi, azioni, sensazioni, ora, compagno, premessa })`, applica la risposta e fai passare il tempo con `vivi(minuti, ambiente)`.
+4. Quando dorme, usa `promptRiflessione()` e `applicaRiflessione()`.
+5. Salva `JSON.stringify(u.stato)` per ritrovarla com'era.
 
-1. Copia `umano/mente.js`.
-2. Fornisci un oggetto `sample` con un metodo `json(prompt, opzioni)` che manda il prompt a Claude e restituisce il JSON della risposta (per esempio con l'SDK Anthropic e un modello recente).
-3. Definisci `$`, `render()` e `bubble()` (possono anche non fare niente) e chiama periodicamente `tickLive()`.
-4. Cambia `LOC`, `available()` e `act()` per mettere l'umano in un mondo diverso: il cervello resta lo stesso.
+`esempio.mjs` mostra tutto questo con l'SDK Anthropic.
