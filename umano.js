@@ -145,6 +145,7 @@ class Umano {
     this.contrasto(prima, n, amb.ora ?? Date.now());
     this.ormoni(minuti, amb, dorme, lavora);
     this.arrugginisci(amb.ora ?? Date.now());
+    if (n.salute < 25 || s.febbre > 70) this.sfiora('il corpo che cedeva, la sensazione di poter non farcela', amb.ora ?? Date.now(), true);
     this.affatica(minuti, lavora, amb.ora ?? Date.now());
     this._prec = { fame: n.fame, sete: n.sete, calore: n.calore, compagnia: n.compagnia };
     const ora = amb.ora ?? Date.now();
@@ -184,6 +185,7 @@ class Umano {
     const ep = this.m.episodi; testo = str(testo, 240); if (!testo || ep.some(x => x.txt === testo)) return;
     if (/paur|dolor|trist|rabbi|vergogn|terror|angosc|panic|umili|solitud/i.test(emozione || '')) importanza = (+importanza || 5) + 1; // il negativo pesa di più
     ep.push({ t: ora, txt: testo, imp: num(importanza || 5, 1, 10), emo: str(emozione || this.s.emo, 30), luogo });
+    if (importanza >= 7 && !this._raccontando) this.daRaccontare(testo, importanza, ora);
     if (ep.length > 160) { let i = 0; ep.forEach((x, j) => { if (x.imp < ep[i].imp && j < ep.length - 20) i = j; }); ep.splice(i, 1); }
     if (!this.s.memoria.includes(testo) && importanza >= 6) { this.s.memoria.push(testo); if (this.s.memoria.length > 50) this.s.memoria.splice(3, 1); }
   }
@@ -304,6 +306,192 @@ class Umano {
     if (C.endorfine >= 50) { out.push('ha addosso un benessere fisico, un’euforia leggera, e il dolore pesa meno'); peso = Math.max(peso, 3); }
     if (C.melatonina >= 55 && !(this.s.ritmo || {}).dormiva) { out.push('le palpebre si fanno pesanti, il corpo chiede di dormire'); peso = Math.max(peso, 3); }
     return out.length ? [`Nel corpo: ${out.join('; ')}.`, peso] : ['', 0];
+  }
+
+  /* ---------- il bisogno di raccontare ---------- */
+  // Dopo qualcosa di forte (bello o brutto) le persone sentono il bisogno di raccontarlo a qualcuno: finché non lo fanno
+  // l'evento resta lì, a premere. Raccontarlo alleggerisce, avvicina a chi ascolta e mette ordine; se non c'è nessuno a
+  // cui dirlo, se lo ripete dentro o lo racconta ad alta voce alle cose.
+  daRaccontare(txt, imp, ora = Date.now()) {
+    const R = this.m.racconti || (this.m.racconti = []); R.push({ txt: str(txt, 160), imp, t: ora }); if (R.length > 5) R.sort((a, b) => b.imp - a.imp).pop();
+  }
+  racconta(d, ora = Date.now()) {
+    if (!d.racconta) return;
+    const R = this.m.racconti || [], rad = x => String(x).toLowerCase().split(/[^a-zà-ù]+/).filter(w => w.length > 3).map(w => w.slice(0, 5)), T = rad(d.racconta);
+    let j = R.findIndex(x => rad(x.txt).filter(w => T.includes(w)).length >= 2); if (j < 0 && R.length) j = R.length - 1;
+    const x = j >= 0 ? R.splice(j, 1)[0] : null, a = str(d.racconta_a || this._comp || 'qualcuno', 40);
+    this.m.tensione = clamp((this.m.tensione || 0) - (x ? 1.2 : .4), 0, 10);
+    if (this.scossa) { this.scossa('ossitocina', x ? 10 : 4); this.scossa('cortisolo', x ? -8 : -2); }
+    if (x) { this._raccontando = true; this.ricorda(`L'ho raccontato ${Umano.a(a)}: ${str(d.racconta, 100)}. Dirlo ad alta voce mi ha alleggerito.`, 5, 'sollievo', this.luogoAttuale || '', ora); this._raccontando = false; }
+  }
+  bisognoDiRaccontare(w = {}, ora = Date.now()) {
+    const R = (this.m.racconti || []).filter(x => ora - x.t < 3 * 864e5); if (this.m.racconti) this.m.racconti = R;
+    const x = R.sort((a, b) => b.imp - a.imp || b.t - a.t)[0]; if (!x || ora - x.t < 5 * 6e4) return ['', 0];
+    const chi = w.compagno || 'qualcuno';
+    if (w.compagnoPresente) return [`Ha una gran voglia di raccontare ${Umano.a(chi)} quello che gli è successo («${x.txt}»): è lì che preme, vuole dirlo, rivivere il momento con qualcuno che ascolta.`, 4.5];
+    return [`Si porta dentro una cosa che non ha ancora raccontato a nessuno («${x.txt}»): gli piacerebbe dirla ${Umano.a(chi)}; intanto se la ripete, o la racconta ad alta voce alle cose intorno.`, ora - x.t > 864e5 ? 3.5 : 3];
+  }
+
+  /* ---------- canticchiare, cantilene e motivetti in testa ---------- */
+  // Le persone canticchiano senza pensarci quando stanno bene, fischiettano per farsi coraggio al buio o per riempire il
+  // silenzio, inventano cantilene mentre lavorano. Cantare scioglie la tensione e fa un po' compagnia; un motivo ripetuto
+  // diventa «la sua canzone», e un motivetto può restargli in testa per ore senza che riesca a scacciarlo.
+  canta(d, ora = Date.now()) {
+    if (!d.canta) return;
+    const C = this.m.canzoni || (this.m.canzoni = []), t = str(d.canta, 100), rad = x => String(x).toLowerCase().split(/[^a-zà-ù]+/).filter(w => w.length > 3).map(w => w.slice(0, 5));
+    const T = rad(t), x = C.find(c => { const A = rad(c.txt), k = A.filter(w => T.includes(w)).length; return k >= 2 || (k >= 1 && Math.min(A.length, T.length) <= 2); });
+    if (x) { x.volte++; x.t = ora; if (x.volte === 4) this.ricorda(`Quella cantilena («${x.txt}») ormai è la mia canzone: mi viene da canticchiarla sempre.`, 5, 'tenerezza', this.luogoAttuale || '', ora); }
+    else { C.push({ txt: t, volte: 1, t: ora, da: ora }); if (C.length > 8) C.sort((a, b) => b.volte - a.volte).pop(); }
+    this.m.tensione = clamp((this.m.tensione || 0) - .6, 0, 10);
+    if (this.scossa) { this.scossa('endorfine', 6); this.scossa('dopamina', 3); this.scossa('cortisolo', -4); }
+    if (this.s.corpo) this.s.corpo.compagnia = clamp(this.s.corpo.compagnia + 1.5);
+  }
+  musica(ora = Date.now()) {
+    const C = this.m.canzoni || [], e = this.s.emozioni || {}, u = this.m.umore || {}, h = new Date(ora).getHours(), notte = h >= 21 || h < 6;
+    const recente = C.filter(c => ora - c.t < 3 * 36e5).sort((a, b) => b.t - a.t)[0], sua = C.filter(c => c.volte >= 4).sort((a, b) => b.volte - a.volte)[0];
+    if (recente && ora - recente.t > 20 * 6e4 && (recente.volte >= 2 || (ora / 6e4 | 0) % 3 === 0)) return [`Gli gira in testa quel motivetto («${recente.txt}»): torna da solo, a ondate, anche quando non vuole.`, 2.5];
+    if ((e.paura || 0) >= 5 && notte) return [`Nel buio la paura gli stringe la gola${sua ? `; a volte, in momenti così, gli viene da fischiettare piano la sua cantilena («${sua.txt}») per farsi coraggio` : ': c\'è chi in questi momenti fischietta o canticchia per farsi coraggio'}.`, 3];
+    if ((u.valenza || 0) >= 2.5 && (e.paura || 0) < 4 && (this.m.tensione || 0) < 4) return [`È di buon umore: ${sua ? `gli viene spontaneo canticchiare la sua cantilena («${sua.txt}»)` : 'gli viene voglia di canticchiare, fischiettare o inventarsi una melodia'} mentre fa le sue cose.`, 2];
+    if ((e.tristezza || 0) >= 6 && sua) return [`Triste, si ritrova a mormorare la sua cantilena («${sua.txt}»), più lenta del solito.`, 3];
+    return ['', 0];
+  }
+
+  /* ---------- abituazione: ciò che non si nota più ---------- */
+  // Un rumore costante, un odore, una vista, perfino un fastidio: dopo qualche ora i sensi smettono di segnalarli e lui non ci
+  // fa più caso (le cose sgradevoli ci mettono di più). Ma quando qualcosa di costante cessa all'improvviso, se ne accorge
+  // proprio in quel momento: il silenzio dopo la pioggia, il vuoto dove prima c'era qualcosa.
+  abituazione(w = {}, ora = Date.now()) {
+    const A = this.m.sfondo || (this.m.sfondo = {}), luogo = w.luogo || this.luogoAttuale || '';
+    const frasi = String(w.sensazioni || '').split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(x => x.length > 6 && x.length < 220);
+    const ora_k = new Set(frasi.map(x => x.slice(0, 60)));
+    for (const f of frasi) { const k = f.slice(0, 60), x = A[k]; if (x && ora - x.ultimo < 2 * 36e5) { x.ultimo = ora; x.volte++; x.luogo = luogo; } else A[k] = { txt: f, da: ora, ultimo: ora, volte: 1, luogo }; }
+    const sgrad = t => /fredd|gel|piov|bagn|puzz|dolor|rumor|vent|fum|buio/i.test(t), abituato = x => x.volte >= 3 && x.ultimo - x.da >= (sgrad(x.txt) ? 6 : 3) * 36e5;
+    const cessati = [];
+    for (const [k, x] of Object.entries(A)) {
+      if (ora_k.has(k)) continue;
+      if (abituato(x) && x.luogo === luogo && ora - x.ultimo < 2 * 36e5 && !x.notato) { x.notato = true; cessati.push(x.txt); }
+      if (ora - x.ultimo > 12 * 36e5) delete A[k];
+    }
+    const sfondo = frasi.filter(f => { const x = A[f.slice(0, 60)]; return f.length > 14 && x && abituato(x); });
+    const ks = Object.keys(A); if (ks.length > 40) ks.sort((a, b) => A[a].ultimo - A[b].ultimo).slice(0, ks.length - 40).forEach(k => delete A[k]);
+    if (cessati.length) return [`All'improvviso si accorge che qualcosa che c'era da ore non c'è più (${cessati.slice(0, 2).map(x => '«' + x.replace(/\.$/, '') + '»').join(', ')}): non ci faceva più caso, ma ora la differenza lo colpisce.`, 4.5];
+    if (sfondo.length) return [`Ormai non ci fa più caso, è diventato lo sfondo: ${sfondo.slice(0, 3).map(x => '«' + x.replace(/\.$/, '') + '»').join(', ')}. Lo nota solo se ci pensa.`, 2];
+    return ['', 0];
+  }
+
+  /* ---------- previsioni sui tempi (fallacia della pianificazione) ---------- */
+  // Quando comincia qualcosa di lungo si fa un'idea di quanto ci vorrà, e come quasi tutti è ottimista: immagina il caso
+  // migliore e dimentica gli intoppi. Se il tempo passa e non ha finito si sente in ritardo e si spazientisce; finendo
+  // confronta stima e realtà, e col tempo impara (un po') a mettere in conto un margine.
+  pianifica(d, ora = Date.now()) {
+    const P = this.m.piani || (this.m.piani = { aperti: [], scarti: [] }), rad = x => String(x).toLowerCase().split(/[^a-zà-ù]+/).filter(w => w.length > 3).map(w => w.slice(0, 5));
+    const i = d.inizia, ore = +(i?.stima_ore);
+    if (i?.cosa && ore > 0) { P.aperti = P.aperti.filter(x => x.cosa !== i.cosa); P.aperti.push({ cosa: str(i.cosa, 80), stima: Math.min(ore, 2000), t: ora }); if (P.aperti.length > 6) P.aperti.shift(); }
+    const fatto = d.completato || d.portato_a_termine || d.fatto_finalmente; if (!fatto) return;
+    const F = rad(fatto), j = P.aperti.findIndex(x => { const A = rad(x.cosa), c = A.filter(w => F.includes(w)).length; return c >= 2 || (c >= 1 && Math.min(A.length, F.length) <= 2); });
+    if (j < 0) return;
+    const x = P.aperti.splice(j, 1)[0], reali = Math.max(.1, (ora - x.t) / 36e5), r = reali / x.stima;
+    P.scarti.push(+Math.log2(r).toFixed(2)); if (P.scarti.length > 10) P.scarti.shift();
+    const fmt = h => h < 1.5 ? 'un\'ora' : h < 36 ? `${Math.round(h)} ore` : `${Math.round(h / 24)} giorni`;
+    if (r > 1.5) this.ricorda(`Ho finito: ${x.cosa}. Pensavo di metterci ${fmt(x.stima)}, invece ci ho messo ${fmt(reali)}. Va sempre così.`, 4, 'stanchezza', this.luogoAttuale || '', ora);
+    else if (r < .8) this.ricorda(`Ho finito ${x.cosa} prima del previsto. Che soddisfazione.`, 4, 'soddisfazione', this.luogoAttuale || '', ora);
+  }
+  tempiPrevisti(ora = Date.now()) {
+    const P = this.m.piani; if (!P) return ['', 0];
+    const fmt = h => h < 1.5 ? 'un\'ora' : h < 36 ? `${Math.round(h)} ore` : `${Math.round(h / 24)} giorni`;
+    const ritardo = P.aperti.map(x => ({ ...x, r: (ora - x.t) / 36e5 / x.stima })).filter(x => x.r > 1.3).sort((a, b) => b.r - a.r)[0];
+    const sc = P.scarti || [], media = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : 0;
+    const imparato = sc.length >= 3 && media > .5 ? ` Ormai lo sa: le cose gli richiedono sempre più del previsto (circa ${media > 1.2 ? 'il triplo' : 'il doppio'}), e quando fa una stima comincia a mettere in conto un margine.` : '';
+    if (ritardo) return [`Pensava che ${ritardo.cosa} gli avrebbe preso ${fmt(ritardo.stima)}, invece è già passato ${ritardo.r > 2.5 ? 'molto più tempo' : 'più tempo'} e non ha finito: si sente in ritardo, un po' scoraggiato, e si chiede dove ha sbagliato i conti.${imparato}`, ritardo.r > 2.5 ? 4.5 : 3.5];
+    return imparato ? [imparato.trim(), 1.5] : ['', 0];
+  }
+
+  /* ---------- autostima ---------- */
+  // Un'idea di quanto vale, costruita lentamente: riuscite, fallimenti, figuracce, il modo in cui si parla dentro, ciò che
+  // gli altri gli dicono. Ha una base di carattere e torna lentamente verso di essa. Chi si stima poco non crede ai
+  // complimenti («lo dice per gentilezza») e una critica lo affonda; chi si stima abbastanza accoglie entrambi.
+  stima() {
+    if (!this.m.stima) { const t = JSON.stringify(this.s.pers || {}).toLowerCase(); const b = 5 + (/sicur|fiducios|ottimist|deciso|orgoglios/.test(t) ? 1.2 : 0) - (/insicur|timid|fragil|perfezion|ansios/.test(t) ? 1.2 : 0); this.m.stima = { base: b, valore: b, t: 0, ultima: null }; }
+    return this.m.stima;
+  }
+  autostima(ora = Date.now()) {
+    const S = this.stima(), v = this.voce ? this.voce() : { gentile: 3, critica: 3 };
+    if (S.t) { const g = (ora - S.t) / 864e5; S.valore += (S.base - S.valore) * Math.min(1, g * .08); } S.t = ora;
+    return clamp(S.valore + (v.gentile - v.critica) * .2 - (this.impotenza ? this.impotenza(ora) * .15 : 0), 0, 10);
+  }
+  stimaDiSe(d, ora = Date.now()) {
+    const S = this.stima(), a = this.autostima(ora), sp = q => { S.valore = clamp(S.valore + q, 0, 10); };
+    if (/meglio/i.test(d.esito || '') || /riusc/i.test(d.tentativo?.esito || '')) sp(.08);
+    if (/fallit/i.test(d.tentativo?.esito || '') && /s[eé] stess/i.test(d.tentativo?.dipeso || '')) sp(-.12);
+    if (d.figuraccia) sp(-.2);
+    if (d.complimento) {
+      const c = str(d.complimento, 120);
+      if (a < 4) { sp(.08); S.ultima = { tipo: 'complimento', txt: c, t: ora, respinto: true }; this.ricorda(`Mi hanno detto una cosa bella (${c}). Non ci credo davvero: lo avranno detto per gentilezza.`, 4, 'imbarazzo', this.luogoAttuale || '', ora); }
+      else { sp(a > 7 ? .15 : .3); S.ultima = { tipo: 'complimento', txt: c, t: ora }; this.ricorda(`Mi hanno detto: ${c}. Mi ha scaldato dentro.`, 5, 'gioia', this.luogoAttuale || '', ora); if (this.scossa) this.scossa('dopamina', 8); }
+    }
+    if (d.critica_ricevuta) {
+      const c = str(d.critica_ricevuta, 120);
+      if (a < 4) { sp(-.5); S.ultima = { tipo: 'critica', txt: c, t: ora, affondato: true }; this.ricorda(`Mi hanno criticato (${c}). Hanno ragione, sbaglio sempre tutto.`, 6, 'vergogna', this.luogoAttuale || '', ora); if (this.scossa) this.scossa('cortisolo', 10); }
+      else { sp(-.15); S.ultima = { tipo: 'critica', txt: c, t: ora }; this.ricorda(`Mi hanno criticato: ${c}. Brucia un po', ma forse c'è del vero; ci penserò.`, 4, 'fastidio', this.luogoAttuale || '', ora); }
+    }
+  }
+  stimaPercepita(ora = Date.now()) {
+    if (!this.m.stima && !this.m.episodi?.length) return ['', 0];
+    const a = this.autostima(ora), S = this.stima(), u = S.ultima && ora - S.ultima.t < 864e5 ? S.ultima : null;
+    if (u?.respinto) return [`Qualcuno gli ha detto una cosa bella (${u.txt}), ma non riesce a crederci: ci ripensa e trova mille ragioni per cui non è vero.`, 4];
+    if (u?.affondato) return [`Quella critica (${u.txt}) gli rimbomba dentro: la sente come la conferma di ciò che teme di essere.`, 5];
+    if (a < 3) return ['Si stima poco: dà per scontato di valere meno degli altri, si scusa spesso, non osa chiedere né proporre, e minimizza ciò che fa bene.', 4];
+    if (a > 7.5) return ['Si sente a posto con sé stesso: osa, chiede ciò che gli serve e sopporta gli errori senza crollare.', 1.5];
+    return ['', 0];
+  }
+
+  /* ---------- la scoperta della morte e il senso della fine ---------- */
+  // Chi nasce senza sapere nulla non sa nemmeno di poter morire. Lo scopre vedendo qualcosa morire o sentendo il proprio
+  // corpo cedere: è uno shock, poi un pensiero che torna (soprattutto di notte o quando sta male). Come succede alle persone,
+  // il pensiero della fine lo spinge a stringersi a ciò che conta: i legami, ciò che costruisce, ciò che lascerà.
+  sfiora(cosa, ora = Date.now(), corpo = false) {
+    const F = this.m.fine || (this.m.fine = { incontri: 0, t: 0, cosa: '', scoperta: 0 });
+    if (ora - F.t < (corpo ? 12 : 1) * 36e5) return;
+    const prima = !F.scoperta; F.incontri++; F.t = ora; F.cosa = str(cosa, 120); if (prima) F.scoperta = ora;
+    if (this.scossa) { this.scossa('cortisolo', prima ? 25 : 12); this.scossa('adrenalina', corpo ? 10 : 20); }
+    this.ricorda(prima ? `Ho capito che si può smettere di esistere (${F.cosa}). Anche io, un giorno. Non lo sapevo.` : `Ho sentito di nuovo la fine vicina: ${F.cosa}.`, prima ? 9 : 6, 'paura', this.luogoAttuale || '', ora);
+  }
+  finitudine(d, ora = Date.now()) {
+    if (d.vicino_alla_fine) this.sfiora(str(d.vicino_alla_fine, 120), ora);
+    if (d.cosa_lasciare) { const F = this.m.fine || (this.m.fine = { incontri: 0, t: 0, cosa: '', scoperta: 0 }); F.lascito = str(d.cosa_lasciare, 120); this.ricorda(`Se un giorno non ci sarò più, vorrei che restasse questo: ${F.lascito}.`, 6, 'tenerezza', this.luogoAttuale || '', ora); }
+  }
+  pensieroDellaFine(ora = Date.now()) {
+    const F = this.m.fine; if (!F || !F.scoperta) return ['', 0];
+    const ore = (ora - F.t) / 36e5, h = new Date(ora).getHours(), notte = h >= 22 || h < 5, n = this.s.corpo;
+    if (ore < 6) return [`È ancora scosso: ha appena sentito quanto la vita sia fragile (${F.cosa}). Il pensiero che anche lui possa finire lo gela; e insieme le cose a cui tiene gli sembrano all'improvviso preziosissime.`, ore < 2 ? 7 : 5.5];
+    if (ore < 72 && (notte || n.salute < 50)) return [`Gli torna il pensiero della fine, quello che ha scoperto: un giorno smetterà di esserci. Lo scaccia, o si stringe a ciò che ama${F.lascito ? `, a ciò che vorrebbe lasciare (${F.lascito})` : ''}.`, 4];
+    if (notte && (this.s.emozioni?.tristezza || 0) >= 5) return [`Nelle notti tristi lo sfiora l'idea che tutto finisce, anche lui. Non lo spaventa più come la prima volta, ma gli fa chiedere cosa conta davvero.`, 3];
+    return ['', 0];
+  }
+
+  /* ---------- dare un nome a ciò che si prova ---------- */
+  // Chi nasce senza sapere nulla non sa nemmeno cosa sta provando: le prime volte un'emozione forte è solo un subbuglio
+  // nel corpo (un peso sul petto, il viso che brucia) che lo confonde e lo spaventa di più. Provandola e ripensandoci,
+  // impara a riconoscerla e a darle un nome; e un'emozione riconosciuta («è nostalgia, passerà») si regge meglio.
+  static CORPO_EMO = { paura: 'il cuore che batte forte e lo stomaco chiuso', tristezza: 'un peso sul petto e la gola stretta', gioia: 'una leggerezza nel petto e la voglia di muoversi', rabbia: 'il viso caldo e le mascelle serrate', curiosita: 'un formicolio impaziente, gli occhi che non stanno fermi', solitudine: 'un vuoto freddo in mezzo al petto', speranza: 'qualcosa che si solleva dentro, timido', tenerezza: 'un calore morbido che si allarga nel petto', vergogna: 'il viso che brucia e la voglia di sparire', meraviglia: 'un brivido sulla pelle e il fiato sospeso' };
+  notaEmozioni(d, ora = Date.now()) {
+    const L = this.m.lessico || (this.m.lessico = {}), e = this.s.emozioni || {};
+    for (const [k, v] of Object.entries(e)) if (v >= 4) { const x = L[k] || (L[k] = { volte: 0, nome: '' }); x.volte++; x.t = ora; }
+    if (d.capisce_cosa_prova) {
+      const t = str(d.capisce_cosa_prova, 120), k = Object.keys(e).sort((a, b) => e[b] - e[a])[0];
+      if (k) { const x = L[k] || (L[k] = { volte: 1 }); if (!x.nome) this.ricorda(`Ho capito cos'era quella cosa che sentivo: ${t}. Darle un nome l'ha resa meno spaventosa.`, 5, 'sollievo', this.luogoAttuale || '', ora); x.nome = t; }
+      this.m.tensione = clamp((this.m.tensione || 0) - .8, 0, 10);
+    }
+  }
+  consapevolezzaEmotiva(ora = Date.now()) {
+    const e = this.s.emozioni || {}, L = this.m.lessico || {}, forti = Object.entries(e).filter(([, v]) => v >= 6).sort((a, b) => b[1] - a[1]);
+    if (!forti.length) return ['', 0];
+    const opposte = [['gioia', 'tristezza'], ['speranza', 'paura'], ['tenerezza', 'rabbia']].find(([a, b]) => (e[a] || 0) >= 5 && (e[b] || 0) >= 5);
+    if (opposte && (L[opposte[0]]?.volte || 0) + (L[opposte[1]]?.volte || 0) < 12) return [`Prova due cose opposte nello stesso momento (${opposte[0]} e ${opposte[1]}) e non capisce come sia possibile: si sente confuso, quasi diviso in due.`, 5];
+    const [k] = forti[0], x = L[k] || { volte: 0 }, corpo = Umano.CORPO_EMO[k];
+    if (!x.nome && x.volte < 4) return [`Sente ${corpo || 'un subbuglio dentro che non sa spiegare'}, ma non sa ancora dire cosa sia: è una sensazione nuova, che lo confonde${x.volte < 2 ? ' e un po\' lo spaventa' : ''}. Potrebbe cercare di capirla, o di darle un nome.`, 5];
+    if (x.nome || x.volte >= 10) { this.m.tensione = clamp((this.m.tensione || 0) - .05, 0, 10); return [`Riconosce ciò che prova: ${x.nome || k}. L'ha già sentito altre volte, sa che è passato; saperlo non lo fa sparire, ma lo rende più sopportabile.`, 2.5]; }
+    return ['', 0];
   }
 
   /* ---------- ruggine e ripresa delle abilità ---------- */
@@ -1577,6 +1765,13 @@ class Umano {
       ['i segreti', ...this.segreti(w, ora)],
       ['il sonno che non arriva', ...this.sonnoDifficile(ora)],
       ['la pratica', ...this.ruggine(ora)],
+      ['ciò che prova', ...this.consapevolezzaEmotiva(ora)],
+      ['la fine', ...this.pensieroDellaFine(ora)],
+      ['quanto vale', ...this.stimaPercepita(ora)],
+      ['i tempi', ...this.tempiPrevisti(ora)],
+      ['lo sfondo', ...this.abituazione(w, ora)],
+      ['la musica', ...this.musica(ora)],
+      ['raccontare', ...this.bisognoDiRaccontare(w, ora)],
       ['il dare e ricevere', ...this.bilancio(this._comp || 'il compagno')],
       ['le cose da fare', ...this.cosaDaFare(ora, w.luogo, w.nomeLuogo)],
       ['la tensione nel corpo', ...this.somatizza(ora)],
@@ -1971,7 +2166,7 @@ Luoghi raggiungibili: ${Object.entries(w.luoghi || {}).filter(([k]) => k !== w.l
 Cosa può fare ora: ${Object.entries(w.azioni || {}).map(([k, v]) => `${k} = ${v}`).join('; ')}.
 
 Prima valuta dentro di te 2 o 3 possibilità, come fa una persona (anche in modo irrazionale o emotivo), poi scegli. Decidi cosa pensa e fa adesso e per quanti minuti. Rispondi SOLO con JSON:
-{"pensiero":"monologo interiore, 1-3 frasi","scena":"ciò che si vede fare, in terza persona, una o due frasi concrete","azione":"una delle azioni","luogo":"se si sposta","oggetto":"se l’azione riguarda un oggetto o un cibo, quale","durata":minuti (realistici: bere 5, raccogliere legna 40, dormire di notte anche 400),"parole":"ciò che dice ad alta voce, o vuoto","emozione":"una o due parole","emozioni":{"paura":0,"tristezza":0,"gioia":0,"rabbia":0,"curiosita":0,"solitudine":0,"speranza":0,"tenerezza":0,"vergogna":0,"meraviglia":0},"credenza":"o vuoto","credenza_confermata":"una cosa che già crede e che ora gli sembra confermata, o vuoto","credenza_smentita":"una cosa che crede e che i fatti contraddicono, o vuoto","domanda":"o vuoto","intenzione":"breve","aspettativa":"cosa si aspetta che succeda facendo questo, breve","esito":"com'è andata rispetto a ciò che si aspettava l'ultima volta: meglio, come previsto, peggio, o vuoto se non sa","legame":"cosa prova ora per ${comp}, o vuoto","sogno":"se va a dormire, o vuoto","nome":"il nome che si dà se lo sceglie ora, o vuoto","deliberazione":"le possibilità soppesate, 1-2 frasi","episodio":{"testo":"il momento come lo ricorderà, in prima persona","importanza":1},"fatto":"o vuoto","obiettivo":"il suo obiettivo immediato","progetto":"o vuoto","fiducia":0,"affetto":0,"momento_compagno":"o vuoto","bugia":{"a":"a chi ha appena detto una bugia o nascosto la verità, o vuoto","cosa":"cosa ha detto o nascosto","perche":"perché (per non ferire, per orgoglio, per paura...)"},"confessa":"true se confessa la verità su una bugia detta","bugia_scoperta":"true se è stato appena scoperto a mentire","gesto_nervoso":"un gesto involontario che fa adesso per tensione o disagio, o vuoto","gusto":{"cosa":"un cibo, un suono, un posto o un'attività su cui ha appena provato un gusto, o vuoto","giudizio":"mi piace, lo adoro, non mi piace, lo detesto, o indifferente"},"consiglio_ricevuto":{"da":"chi gli ha appena dato un consiglio o detto cosa fare, o vuoto","cosa":"cosa gli ha detto di fare","tono":"suggerito con garbo, o imposto/insistito"},"consiglio_seguito":"true se ora segue il consiglio ricevuto, false se decide di non seguirlo, altrimenti vuoto","prima_impressione":{"chi":"un essere, un luogo o una cosa che incontra per la prima volta, o vuoto","giudizio":"l'impressione di pancia (es. amichevole, minaccioso, strano)"},"su_qualcuno":{"chi":"un essere o un luogo di cui ha già un'idea e che ora fa qualcosa di significativo, o vuoto","fatto":"cosa ha fatto, buono o cattivo"},"sofferenza_altrui":{"chi":"un essere che vede soffrire ora (un animale ferito, il compagno spaventato o triste), o vuoto","cosa":"cosa gli succede"},"aiuta_chi_soffre":"se aiuta o consola chi soffre, come, altrimenti vuoto","fantasia":"se la mente gli vaga in un sogno a occhi aperti, cosa immagina (in breve), altrimenti vuoto","umore_altrui":{"chi":"un essere vicino a lui di cui coglie l'umore adesso, o vuoto","emozione":"come gli sembra (allegro, teso, triste, calmo...)"},"gelosia":{"verso":"chi, se prova gelosia perché qualcuno a cui tiene dà attenzione ad altro o ha segreti, o vuoto","causa":"cosa l'ha scatenata"},"rassicurato":"true se si è appena sentito rassicurato sul legame","scelta_difficile":{"scelto":"se ha appena fatto una scelta sofferta tra due possibilità, cosa ha scelto, o vuoto","scartato":"cosa ha scartato"},"ammette_errore":"true se riconosce davvero che la sua ultima scelta difficile era sbagliata","festeggia":"se decide di celebrare qualcosa o di segnare questo giorno come speciale (un anniversario, una conquista, un legame), cosa, altrimenti vuoto","figuraccia":"se ha appena fatto una brutta figura davanti a qualcuno (è caduto, ha sbagliato, ha detto una cosa stupida, si è spaventato per niente), cosa, altrimenti vuoto","problema":"un problema pratico su cui si sta scervellando senza riuscire a risolverlo, o vuoto","soluzione":{"problema":"un problema irrisolto per cui gli è appena venuta l'idea giusta, o vuoto","come":"l'idea"},"rischio":{"cosa":"un rischio che ha appena corso (salire in alto, attraversare un posto pericoloso, avvicinare un animale, mangiare qualcosa di ignoto), o vuoto","esito":"andato bene, o andato male / per poco"},"mangiato_per_consolarsi":"se sta mangiando più per consolarsi (stress, tristezza, noia, solitudine) che per fame, cosa, altrimenti vuoto","messo_da_parte":"se sta mettendo da parte o nascondendo qualcosa per dopo (cibo, legna, acqua), cosa, altrimenti vuoto","perso":"se si è perso e non sa più dove si trova o come tornare, dove, altrimenti vuoto","ritrovato":"se, dopo essersi perso, ha ritrovato la strada, come, altrimenti vuoto","offesa":{"chi":"chi lo ha appena ferito con una parola, un rifiuto, una bugia, una promessa mancata, o vuoto","cosa":"cosa ha fatto"},"scuse_ricevute":"chi gli ha appena chiesto scusa, o vuoto","perdono":"chi sceglie di perdonare adesso, o vuoto","rimugina_torto":"chi, se sta ripensando con rabbia a un torto subito, altrimenti vuoto","stupore":"se qualcosa lo lascia senza fiato per la sua grandezza o bellezza (un cielo stellato, una tempesta, una vista, un animale enorme), cosa, altrimenti vuoto","gioco":"se sta giocando o facendo qualcosa per puro divertimento (anche da adulto: lanciare sassi, inventarsi una sfida, costruire per gioco, fare uno scherzo), cosa, altrimenti vuoto","traccia_sensoriale":"se questo momento è intenso, l’odore, il suono, il sapore o la sensazione sulla pelle che lo accompagna (es. «odore di resina bagnata»), o vuoto","rimandato":"una cosa che sa di dover fare ma che sta rimandando adesso (perché è sgradevole, faticosa o ne ha paura), o vuoto","fatto_finalmente":"una cosa che rimandava da tempo e che ora ha fatto, o vuoto","da_senso":"una cosa che in questo momento sente dare senso alle sue giornate (un legame, qualcosa che costruisce, qualcuno di cui si prende cura, capire, la bellezza), o vuoto","domanda_esistenziale":"se si chiede il senso della sua esistenza (perché è qui, a cosa serve, cosa conta), la domanda, altrimenti vuoto","osservato":{"chi":"un essere (animale, compagno) che ha appena visto fare qualcosa di utile o interessante, o vuoto","cosa":"cosa faceva, in breve (es. «rompe le noci battendole su un sasso»)","esito":"gli riusciva o no"},"imitato":{"cosa":"una cosa vista fare ad altri che sta provando a imitare ora, o vuoto","esito":"riuscito o fallito"},"ostacolo":"una cosa che gli ha appena impedito o rovinato ciò che voleva fare (un intoppo, un imprevisto, qualcosa che non funziona), o vuoto","scatto":"se ha appena perso la pazienza sfogandosi su qualcosa o qualcuno che non c'entrava, come, altrimenti vuoto","cura_di_se":"un gesto di cura per sé o per il suo spazio che sta facendo (lavarsi, pettinarsi, sistemarsi i vestiti, mettere in ordine dove vive), o vuoto","se_solo":{"cosa":"un «se solo avessi...» che gli viene in mente ora dopo un esito brutto o un'occasione persa, o vuoto","tipo":"fatto (rimpiange una cosa fatta) o non fatto (rimpiange una cosa non fatta)"},"poteva_andare_peggio":"se si consola pensando a come poteva andare peggio, cosa, altrimenti vuoto","rimpianto_superato":"un rimpianto con cui ha fatto pace, o vuoto","tentativo":{"cosa":"l’ambito di ciò che ha appena provato a fare con le sue mani o la sua testa (es. accendere il fuoco, pescare, costruire), o vuoto","esito":"riuscito, fallito o a metà","dipeso":"a cosa lo attribuisce: a sé stesso, al caso, alle condizioni"},"spavento":"se si è appena spaventato di colpo (un rumore, un’ombra, un pericolo improvviso), cosa, altrimenti vuoto","paura_affrontata":{"cosa":"una cosa che gli fa paura e che sta affrontando adesso, o vuoto","esito":"bene o male"},"evitato":"una cosa che ha evitato per paura, o vuoto","nuova_paura":"una cosa che da ora in poi lo spaventa, o vuoto","indizio":{"domanda":"una delle sue domande aperte a cui questo momento aggiunge un pezzo, o vuoto","cosa":"l’indizio"},"risposta_trovata":{"domanda":"una domanda a cui ora sente di aver trovato risposta, o vuoto","risposta":"la risposta che si è dato"},"piacere":"una sensazione piacevole che sta assaporando adesso (un calore, un sapore, una luce, un suono, un odore), o vuoto","lasciato_a_meta":"qualcosa che ha cominciato e lascia a metà adesso, o vuoto","portato_a_termine":"qualcosa che aveva lasciato a metà e che ora ha finito, o vuoto","pregusta":"qualcosa di bello che aspetta o immagina per i prossimi giorni, o vuoto","dialogo_interiore":"una frase che si dice dentro, rivolta a sé stesso, in questo momento (anche dura o anche gentile), o vuoto","aiuto_ricevuto":"cosa ${comp} ha appena fatto o dato per lui (un consiglio, una compagnia, un dono), o vuoto","dono_fatto":"cosa lui ha appena fatto o dato per ${comp}, o vuoto","idea_compagno":"cosa immagina che ${comp} pensi, provi o voglia in questo momento, o vuoto","sospetto":"qualcosa che sospetta gli venga taciuto o una stranezza che ha notato in ${comp}, o vuoto","sospetto_chiarito":"un sospetto che ora gli sembra infondato, o vuoto","nome_luogo":{"luogo":"","nome":""},"creazione":"se crea qualcosa, cosa","preoccupazione":"un timore concreto che nasce ora e che continuerà a tornargli in mente, o vuoto","preoccupazione_sciolta":"una preoccupazione che ha appena affrontato o lasciato andare, o vuoto","perdita":"se ha appena perso qualcosa o qualcuno a cui teneva (un oggetto caro, una cosa creata, un compagno, una speranza), cosa, altrimenti vuoto","tentazione":"se sente l’impulso di fare qualcosa di immediato e piacevole contro ciò che aveva deciso o che sarebbe saggio, cosa, altrimenti vuoto","ceduto":"true se alla tentazione ha ceduto, false se ha resistito","proposito":"una promessa che fa a sé stesso adesso, o vuoto","proposito_mantenuto":"un proposito che ha appena rispettato, o vuoto","proposito_infranto":"un proposito che ha appena tradito, o vuoto","contro_coscienza":"se ha appena fatto qualcosa che va contro ciò che per lui conta, cosa, altrimenti vuoto","valore":"una cosa che ha appena capito essere importante per lui, o vuoto","spiegazione":{"mistero":"una cosa inspiegabile a cui sta dando una spiegazione, o vuoto","ipotesi":"la spiegazione che si dà ora (naturale, magica, assurda: come farebbe una persona)"},"oggetto_caro":{"oggetto":"una cosa che ha o che ha fatto e a cui si sta affezionando, o vuoto","perche":"cosa gli ricorda o perché conta","nomignolo":"se le dà un nome, altrimenti vuoto"},"rito":"un gesto scaramantico, una piccola preghiera o un’abitudine propiziatoria che comincia o ripete, o vuoto","promemoria":{"cosa":"qualcosa che si ripromette di fare più tardi, o vuoto","quando":"il luogo o il momento che dovrebbe ricordarglielo (es. la sera, quando torna in un certo posto)"},"promemoria_fatto":"una cosa che si era ripromesso e che ora ha fatto, o vuoto","sfogo":"se si sfoga (piange, urla, prende a calci qualcosa, si sfinisce di fatica, ride senza freno), come, altrimenti vuoto","battuta":"se gli viene da scherzare, la battuta, il gioco di parole o l’osservazione buffa (anche solo pensata), altrimenti vuoto","parola_nuova":{"parola":"se inventa o adotta una parola per qualcosa che non sa nominare, altrimenti vuoto","significato":""},"umore":{"valenza":0,"attivazione":0}}
+{"pensiero":"monologo interiore, 1-3 frasi","scena":"ciò che si vede fare, in terza persona, una o due frasi concrete","azione":"una delle azioni","luogo":"se si sposta","oggetto":"se l’azione riguarda un oggetto o un cibo, quale","durata":minuti (realistici: bere 5, raccogliere legna 40, dormire di notte anche 400),"parole":"ciò che dice ad alta voce, o vuoto","emozione":"una o due parole","emozioni":{"paura":0,"tristezza":0,"gioia":0,"rabbia":0,"curiosita":0,"solitudine":0,"speranza":0,"tenerezza":0,"vergogna":0,"meraviglia":0},"credenza":"o vuoto","credenza_confermata":"una cosa che già crede e che ora gli sembra confermata, o vuoto","credenza_smentita":"una cosa che crede e che i fatti contraddicono, o vuoto","domanda":"o vuoto","intenzione":"breve","aspettativa":"cosa si aspetta che succeda facendo questo, breve","esito":"com'è andata rispetto a ciò che si aspettava l'ultima volta: meglio, come previsto, peggio, o vuoto se non sa","legame":"cosa prova ora per ${comp}, o vuoto","sogno":"se va a dormire, o vuoto","nome":"il nome che si dà se lo sceglie ora, o vuoto","deliberazione":"le possibilità soppesate, 1-2 frasi","episodio":{"testo":"il momento come lo ricorderà, in prima persona","importanza":1},"fatto":"o vuoto","obiettivo":"il suo obiettivo immediato","progetto":"o vuoto","fiducia":0,"affetto":0,"momento_compagno":"o vuoto","bugia":{"a":"a chi ha appena detto una bugia o nascosto la verità, o vuoto","cosa":"cosa ha detto o nascosto","perche":"perché (per non ferire, per orgoglio, per paura...)"},"confessa":"true se confessa la verità su una bugia detta","bugia_scoperta":"true se è stato appena scoperto a mentire","gesto_nervoso":"un gesto involontario che fa adesso per tensione o disagio, o vuoto","gusto":{"cosa":"un cibo, un suono, un posto o un'attività su cui ha appena provato un gusto, o vuoto","giudizio":"mi piace, lo adoro, non mi piace, lo detesto, o indifferente"},"consiglio_ricevuto":{"da":"chi gli ha appena dato un consiglio o detto cosa fare, o vuoto","cosa":"cosa gli ha detto di fare","tono":"suggerito con garbo, o imposto/insistito"},"consiglio_seguito":"true se ora segue il consiglio ricevuto, false se decide di non seguirlo, altrimenti vuoto","prima_impressione":{"chi":"un essere, un luogo o una cosa che incontra per la prima volta, o vuoto","giudizio":"l'impressione di pancia (es. amichevole, minaccioso, strano)"},"su_qualcuno":{"chi":"un essere o un luogo di cui ha già un'idea e che ora fa qualcosa di significativo, o vuoto","fatto":"cosa ha fatto, buono o cattivo"},"sofferenza_altrui":{"chi":"un essere che vede soffrire ora (un animale ferito, il compagno spaventato o triste), o vuoto","cosa":"cosa gli succede"},"aiuta_chi_soffre":"se aiuta o consola chi soffre, come, altrimenti vuoto","fantasia":"se la mente gli vaga in un sogno a occhi aperti, cosa immagina (in breve), altrimenti vuoto","umore_altrui":{"chi":"un essere vicino a lui di cui coglie l'umore adesso, o vuoto","emozione":"come gli sembra (allegro, teso, triste, calmo...)"},"gelosia":{"verso":"chi, se prova gelosia perché qualcuno a cui tiene dà attenzione ad altro o ha segreti, o vuoto","causa":"cosa l'ha scatenata"},"rassicurato":"true se si è appena sentito rassicurato sul legame","scelta_difficile":{"scelto":"se ha appena fatto una scelta sofferta tra due possibilità, cosa ha scelto, o vuoto","scartato":"cosa ha scartato"},"ammette_errore":"true se riconosce davvero che la sua ultima scelta difficile era sbagliata","festeggia":"se decide di celebrare qualcosa o di segnare questo giorno come speciale (un anniversario, una conquista, un legame), cosa, altrimenti vuoto","figuraccia":"se ha appena fatto una brutta figura davanti a qualcuno (è caduto, ha sbagliato, ha detto una cosa stupida, si è spaventato per niente), cosa, altrimenti vuoto","problema":"un problema pratico su cui si sta scervellando senza riuscire a risolverlo, o vuoto","soluzione":{"problema":"un problema irrisolto per cui gli è appena venuta l'idea giusta, o vuoto","come":"l'idea"},"rischio":{"cosa":"un rischio che ha appena corso (salire in alto, attraversare un posto pericoloso, avvicinare un animale, mangiare qualcosa di ignoto), o vuoto","esito":"andato bene, o andato male / per poco"},"mangiato_per_consolarsi":"se sta mangiando più per consolarsi (stress, tristezza, noia, solitudine) che per fame, cosa, altrimenti vuoto","messo_da_parte":"se sta mettendo da parte o nascondendo qualcosa per dopo (cibo, legna, acqua), cosa, altrimenti vuoto","perso":"se si è perso e non sa più dove si trova o come tornare, dove, altrimenti vuoto","ritrovato":"se, dopo essersi perso, ha ritrovato la strada, come, altrimenti vuoto","offesa":{"chi":"chi lo ha appena ferito con una parola, un rifiuto, una bugia, una promessa mancata, o vuoto","cosa":"cosa ha fatto"},"scuse_ricevute":"chi gli ha appena chiesto scusa, o vuoto","perdono":"chi sceglie di perdonare adesso, o vuoto","rimugina_torto":"chi, se sta ripensando con rabbia a un torto subito, altrimenti vuoto","stupore":"se qualcosa lo lascia senza fiato per la sua grandezza o bellezza (un cielo stellato, una tempesta, una vista, un animale enorme), cosa, altrimenti vuoto","gioco":"se sta giocando o facendo qualcosa per puro divertimento (anche da adulto: lanciare sassi, inventarsi una sfida, costruire per gioco, fare uno scherzo), cosa, altrimenti vuoto","traccia_sensoriale":"se questo momento è intenso, l’odore, il suono, il sapore o la sensazione sulla pelle che lo accompagna (es. «odore di resina bagnata»), o vuoto","rimandato":"una cosa che sa di dover fare ma che sta rimandando adesso (perché è sgradevole, faticosa o ne ha paura), o vuoto","fatto_finalmente":"una cosa che rimandava da tempo e che ora ha fatto, o vuoto","da_senso":"una cosa che in questo momento sente dare senso alle sue giornate (un legame, qualcosa che costruisce, qualcuno di cui si prende cura, capire, la bellezza), o vuoto","domanda_esistenziale":"se si chiede il senso della sua esistenza (perché è qui, a cosa serve, cosa conta), la domanda, altrimenti vuoto","osservato":{"chi":"un essere (animale, compagno) che ha appena visto fare qualcosa di utile o interessante, o vuoto","cosa":"cosa faceva, in breve (es. «rompe le noci battendole su un sasso»)","esito":"gli riusciva o no"},"imitato":{"cosa":"una cosa vista fare ad altri che sta provando a imitare ora, o vuoto","esito":"riuscito o fallito"},"ostacolo":"una cosa che gli ha appena impedito o rovinato ciò che voleva fare (un intoppo, un imprevisto, qualcosa che non funziona), o vuoto","scatto":"se ha appena perso la pazienza sfogandosi su qualcosa o qualcuno che non c'entrava, come, altrimenti vuoto","cura_di_se":"un gesto di cura per sé o per il suo spazio che sta facendo (lavarsi, pettinarsi, sistemarsi i vestiti, mettere in ordine dove vive), o vuoto","se_solo":{"cosa":"un «se solo avessi...» che gli viene in mente ora dopo un esito brutto o un'occasione persa, o vuoto","tipo":"fatto (rimpiange una cosa fatta) o non fatto (rimpiange una cosa non fatta)"},"poteva_andare_peggio":"se si consola pensando a come poteva andare peggio, cosa, altrimenti vuoto","rimpianto_superato":"un rimpianto con cui ha fatto pace, o vuoto","tentativo":{"cosa":"l’ambito di ciò che ha appena provato a fare con le sue mani o la sua testa (es. accendere il fuoco, pescare, costruire), o vuoto","esito":"riuscito, fallito o a metà","dipeso":"a cosa lo attribuisce: a sé stesso, al caso, alle condizioni"},"spavento":"se si è appena spaventato di colpo (un rumore, un’ombra, un pericolo improvviso), cosa, altrimenti vuoto","paura_affrontata":{"cosa":"una cosa che gli fa paura e che sta affrontando adesso, o vuoto","esito":"bene o male"},"evitato":"una cosa che ha evitato per paura, o vuoto","nuova_paura":"una cosa che da ora in poi lo spaventa, o vuoto","indizio":{"domanda":"una delle sue domande aperte a cui questo momento aggiunge un pezzo, o vuoto","cosa":"l’indizio"},"risposta_trovata":{"domanda":"una domanda a cui ora sente di aver trovato risposta, o vuoto","risposta":"la risposta che si è dato"},"piacere":"una sensazione piacevole che sta assaporando adesso (un calore, un sapore, una luce, un suono, un odore), o vuoto","lasciato_a_meta":"qualcosa che ha cominciato e lascia a metà adesso, o vuoto","portato_a_termine":"qualcosa che aveva lasciato a metà e che ora ha finito, o vuoto","pregusta":"qualcosa di bello che aspetta o immagina per i prossimi giorni, o vuoto","dialogo_interiore":"una frase che si dice dentro, rivolta a sé stesso, in questo momento (anche dura o anche gentile), o vuoto","aiuto_ricevuto":"cosa ${comp} ha appena fatto o dato per lui (un consiglio, una compagnia, un dono), o vuoto","dono_fatto":"cosa lui ha appena fatto o dato per ${comp}, o vuoto","idea_compagno":"cosa immagina che ${comp} pensi, provi o voglia in questo momento, o vuoto","sospetto":"qualcosa che sospetta gli venga taciuto o una stranezza che ha notato in ${comp}, o vuoto","sospetto_chiarito":"un sospetto che ora gli sembra infondato, o vuoto","nome_luogo":{"luogo":"","nome":""},"creazione":"se crea qualcosa, cosa","preoccupazione":"un timore concreto che nasce ora e che continuerà a tornargli in mente, o vuoto","preoccupazione_sciolta":"una preoccupazione che ha appena affrontato o lasciato andare, o vuoto","perdita":"se ha appena perso qualcosa o qualcuno a cui teneva (un oggetto caro, una cosa creata, un compagno, una speranza), cosa, altrimenti vuoto","tentazione":"se sente l’impulso di fare qualcosa di immediato e piacevole contro ciò che aveva deciso o che sarebbe saggio, cosa, altrimenti vuoto","ceduto":"true se alla tentazione ha ceduto, false se ha resistito","proposito":"una promessa che fa a sé stesso adesso, o vuoto","proposito_mantenuto":"un proposito che ha appena rispettato, o vuoto","proposito_infranto":"un proposito che ha appena tradito, o vuoto","contro_coscienza":"se ha appena fatto qualcosa che va contro ciò che per lui conta, cosa, altrimenti vuoto","valore":"una cosa che ha appena capito essere importante per lui, o vuoto","spiegazione":{"mistero":"una cosa inspiegabile a cui sta dando una spiegazione, o vuoto","ipotesi":"la spiegazione che si dà ora (naturale, magica, assurda: come farebbe una persona)"},"oggetto_caro":{"oggetto":"una cosa che ha o che ha fatto e a cui si sta affezionando, o vuoto","perche":"cosa gli ricorda o perché conta","nomignolo":"se le dà un nome, altrimenti vuoto"},"rito":"un gesto scaramantico, una piccola preghiera o un’abitudine propiziatoria che comincia o ripete, o vuoto","promemoria":{"cosa":"qualcosa che si ripromette di fare più tardi, o vuoto","quando":"il luogo o il momento che dovrebbe ricordarglielo (es. la sera, quando torna in un certo posto)"},"promemoria_fatto":"una cosa che si era ripromesso e che ora ha fatto, o vuoto","sfogo":"se si sfoga (piange, urla, prende a calci qualcosa, si sfinisce di fatica, ride senza freno), come, altrimenti vuoto","battuta":"se gli viene da scherzare, la battuta, il gioco di parole o l’osservazione buffa (anche solo pensata), altrimenti vuoto","racconta":"se sta raccontando a qualcuno (o ad alta voce, da solo) una cosa che gli è successa, cosa racconta, altrimenti vuoto","racconta_a":"a chi lo racconta","canta":"se canticchia, fischietta o inventa una cantilena o una melodia, le parole o il motivo (anche senza parole, es. «la-la-la sul ritmo dei passi»), altrimenti vuoto","inizia":{"cosa":"se comincia adesso un lavoro o un progetto che richiede tempo, cosa, o vuoto","stima_ore":"quante ore pensa che gli ci vorranno (numero), come lo stimerebbe lui"},"completato":"un lavoro o un progetto cominciato in passato che ha appena finito, o vuoto","complimento":"un complimento o un apprezzamento che ha appena ricevuto, o vuoto","critica_ricevuta":"una critica o un rimprovero che ha appena ricevuto, o vuoto","vicino_alla_fine":"se ha appena visto qualcosa morire, o ha sentito di poter morire lui stesso, cosa, altrimenti vuoto","cosa_lasciare":"se pensa a cosa vorrebbe che restasse di lui (qualcosa di costruito, un legame, un segno), cosa, altrimenti vuoto","capisce_cosa_prova":"se ha appena capito cosa sta provando e gli dà un nome (es. «è nostalgia»), il nome e cosa ha capito, altrimenti vuoto","parola_nuova":{"parola":"se inventa o adotta una parola per qualcosa che non sa nominare, altrimenti vuoto","significato":""},"umore":{"valenza":0,"attivazione":0}}
 (importanza 1-10; fiducia e affetto 0-10 e cambiano poco alla volta; valenza -5..5, attivazione 0..10)`;
   }
 
@@ -1986,6 +2181,7 @@ Prima valuta dentro di te 2 o 3 possibilità, come fa una persona (anche in modo
     if (d.legame) s.legame = str(d.legame, 160);
     if (d.sogno) s.sogno = str(d.sogno, 240);
     if (d.emozioni && typeof d.emozioni === 'object') { const e = {}; for (const k in d.emozioni) { const v = Math.round(+d.emozioni[k]); if (v > 0) e[k] = Math.min(10, v); } s.emozioni = this.inerziaEmotiva(e, ora); }
+    this.notaEmozioni(d, ora);
     if (d.credenza) this.convinci(d.credenza, 2, ora);
     if (d.credenza_confermata) this.convinci(d.credenza_confermata, 1, ora);
     if (d.credenza_smentita) this.convinci(d.credenza_smentita, -1, ora);
@@ -2014,6 +2210,11 @@ Prima valuta dentro di te 2 o 3 possibilità, come fa una persona (anche in modo
     this.coscienza(d, ora);
     this.confrontaAspettativa(d, ora);
     if (d.spavento) this.spaventa(d.spavento, ora);
+    this.finitudine(d, ora);
+    this.stimaDiSe(d, ora);
+    this.pianifica(d, ora);
+    this.canta(d, ora);
+    this.racconta(d, ora);
     this.rimpiangi(d, ora);
     this.curaDiSe(d, ora);
     this.frustra(d, ora);
