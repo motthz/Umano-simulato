@@ -15,6 +15,9 @@ Tutto il codice sta in `umano.js` e non dipende da nessun mondo: il mondo gli pa
 - **Decisione** (`promptDecisione` e `applicaDecisione`): valuta 2 o 3 possibilità, anche in modo emotivo, poi sceglie cosa fare, cosa dire e per quanto tempo.
 - **Sonno** (`promptRiflessione` e `applicaRiflessione`): rielabora la giornata, riordina i ricordi, aggiorna chi crede di essere e sogna.
 
+- **Cervello e ormoni**: dopamina, serotonina, cortisolo, ossitocina, endorfine, adrenalina e melatonina salgono e scendono con ciò che vive (`ormoni`, `scossa`) e cambiano umore, sonno, dolore e pazienza; con lo stress cronico ne risente la salute.
+- **Una mente umana**: abitudini, memoria imperfetta, bias, preoccupazioni, noia, umorismo, valori e senso di colpa, lutto, autocontrollo, paure ed evitamento, rimpianti, frustrazione, procrastinazione, gelosia, empatia, resilienza, bugie e segreti, insonnia, abilità che si arrugginiscono e molto altro. Ogni aspetto entra nei suoi pensieri solo quando conta (`coscienza_`), senza numeri né statistiche. L'elenco completo è in `CHANGELOG.md`.
+
 ## Come si usa
 
 0. Nel browser includi `<script src="umano.js"></script>` (trovi `Umano` in `window`); in Node usa `import { Umano } from './umano.js'`.
