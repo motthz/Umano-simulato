@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homunculus · Convivenza</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1250px;background:#f4f4ee;color:#192f2c;font:16px/1.5 system-ui;padding:4vw}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2{font:normal clamp(32px,5vw,62px) Georgia;margin:0}h2{font-size:35px}small,output{color:#496762}
+button,select,input{font:inherit;border:1px solid #bdccc2;border-radius:8px;padding:8px;background:#fff;color:inherit}
+input{width:5em}button{cursor:pointer;padding-inline:16px}button:hover,button[aria-pressed=true],#pausa{background:#195f56;color:white}
+nav{margin:24px 0;border-block:1px solid #ccd3cb;padding:18px 0;justify-content:flex-start}
+main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
+section,article{background:white;border:1px solid #d5dfd6;border-radius:16px;padding:22px}
+#elenco{display:grid;gap:8px;max-height:62vh;overflow:auto}#elenco button{display:flex;justify-content:space-between;text-align:left;gap:8px}
+dl{display:grid;grid-template-columns:1fr auto}dt,dd{margin:0;padding:8px 0;border-bottom:1px solid #ddd}dd{font-variant-numeric:tabular-nums}
+footer{margin-top:24px}time{font-size:22px}#errore{color:#932e15}p{overflow-wrap:anywhere}
+@media(max-width:720px){main{grid-template-columns:1fr}#elenco{max-height:30vh}}
+#sensi dd{margin-left:1em;overflow-wrap:anywhere;text-align:right}#sensi dt{text-transform:capitalize}
+fieldset{border:0;padding:0;display:flex;flex-wrap:wrap;gap:1em}input[type=range]{width:9em;vertical-align:middle;accent-color:#195f56}
+</style>
+<header><div><small>HOMUNCULUS / SIMULAZIONE LOCALE</small><h1>Convivenza</h1></div><time id="ora"></time></header>
+<nav aria-label="Simulazione">
+ <button id="pausa">Pausa</button>
+ <label>Minuti al secondo <select id="velocita"><option>1</option><option selected>5</option><option>15</option><option>30</option></select></label>
+ <button id="salva">Esporta</button><button id="carica">Importa</button><input id="file" type="file" accept=".json" hidden>
+ <output id="costo"></output>
+</nav>
+<p id="errore" role="alert"></p>
+<main>
+ <section><h2 id="totale"></h2><p>Seleziona una persona per osservarla.</p><div id="elenco"></div></section>
+ <article><small id="stato"></small><h2 id="nome"></h2><p id="aspetto"></p>
+ <fieldset><legend id="luogo"></legend>
+ <label>Luce <input id="luce" type="range" min="0" max="1" step=".05"></label>
+ <label>Rumore <input id="rumore" type="range" min="0" max="1" step=".05"></label>
+ </fieldset>
+ <p>Ultime percezioni <small>· tempo simulato</small></p><dl id="sensi"></dl>
+ <small>CORPO</small>
+ <dl id="corpo"></dl><p id="sensazioni"></p><small>ULTIMO RICORDO</small><p id="ricordo"></p>
+ <small>LEGAMI</small><p id="legami"></p></article>
+</main>
+<footer><label>Persone <input id="numero" type="number" min="1" max="500" value="4"></label>
+ <button id="crea">Nuova comunità</button><small>Esporta prima di chiudere per conservare questa vita.</small></footer>
+<script src="umano.js"></script>
+<script src="comunita.js"></script>
+<script>
+(() => {
+  const { Comunita, creaCasa, scegli } = Homunculus;
+  const el = id => document.getElementById(id);
+  let mondo, selezione, pausa = false;
+  const righe = new Map();
+  function mostra() {
+    el('ora').textContent = new Date(mondo.ora).toLocaleString('it-IT', {dateStyle:'medium',timeStyle:'short'});
+    for (const [id,p] of mondo.persone) {
+      const r = righe.get(id);
+      r.setAttribute('aria-pressed', id === selezione);
+      r.lastChild.textContent = p.u.cosciente ? p.azione || 'in attesa' : p.u.s.vita.stato;
+    }
+    const persona = mondo.persone.get(selezione), { u } = persona;
+    const ambiente = mondo.ambienteDi(persona);
+    el('luogo').textContent = 'Ambiente · ' + persona.luogo;
+    el('luce').value = ambiente.luce ?? u.s.organi.occhi.luce;
+    el('rumore').value = ambiente.rumore ?? u.s.organi.udito.rumore;
+    el('sensi').replaceChildren();
+    for (const senso of Umano.SENSI) {
+      const traccia = u.s.percezioni[senso];
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = senso;
+      dd.textContent = traccia ? traccia.testo + ' · ' + Math.floor((mondo.ora - traccia.t) / 60000) + ' min fa' : '—';
+      el('sensi').append(dt,dd);
+    }
+    const { fisiologia:f, organi:o, mente:m, corpo:n } = u.s;
+    el('nome').textContent = selezione;
+    el('stato').textContent = u.s.ritmo.dormiva && u.cosciente ? 'Sonno · ' + u.s.sonno.fase : u.s.vita.stato + ' · ' + u.s.emo;
+    el('aspetto').textContent = u.aspetto();
+    el('sensazioni').textContent = u.sensazioniCorpo();
+    el('ricordo').textContent = m.episodi.at(-1)?.txt || 'Nessun episodio ancora.';
+    el('legami').textContent = m.relazioni.slice(-6).map(x => x.chi + ' · fiducia ' + x.rapporto.fiducia.toFixed(1) + '/10').join(' / ') || 'Ancora nessuno.';
+    el('corpo').replaceChildren();
+    for (const [nome,valore] of [['Battito',Math.round(f.battito)+' bpm'],['Respiro',Math.round(f.respiro)+'/min'],
+      ['Portata cardiaca',o.cuore.portataLMin.toFixed(1)+' L/min'],['Energia',Math.round(n.energia)+'/100'],
+      ['Idratazione',Math.round(n.sete)+'/100'],['Sazietà',Math.round(n.fame)+'/100'],['Tensione',m.tensione.toFixed(1)+'/10']]) {
+      const dt=document.createElement('dt'), dd=document.createElement('dd');
+      dt.textContent=nome; dd.textContent=valore; el('corpo').append(dt,dd);
+    }
+  }
+  function apri(nuovo) {
+    if (!nuovo.persone.size) throw new Error('Comunità vuota');
+    mondo=nuovo; selezione=mondo.persone.keys().next().value;
+    el('totale').textContent=mondo.persone.size === 1 ? 'Una persona' : mondo.persone.size + ' persone';
+    righe.clear(); el('elenco').replaceChildren();
+    for (const id of mondo.persone.keys()) {
+      const b=document.createElement('button');
+      b.append(document.createElement('strong'),document.createElement('span'));
+      b.firstChild.textContent=id;
+      b.onclick=()=>{selezione=id;mostra()};
+      righe.set(id,b); el('elenco').append(b);
+    }
+    el('errore').textContent=''; mostra();
+  }
+  el('pausa').onclick=()=>{pausa=!pausa;el('pausa').textContent=pausa?'Riprendi':'Pausa'};
+  for (const k of ['luce','rumore']) el(k).oninput = () => {
+    const luogo = mondo.persone.get(selezione).luogo;
+    mondo.ambienti.set(luogo, { ...mondo.ambienti.get(luogo), [k]: el(k).valueAsNumber });
+  };
+  el('crea').onclick=()=>{
+    if (el('numero').reportValidity() && el('numero').valueAsNumber > 0 && confirm('Sostituire la comunità corrente?')) apri(creaCasa(el('numero').valueAsNumber));
+  };
+  el('salva').onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(mondo)],{type:'application/json'}));
+    a.download='convivenza.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  };
+  el('carica').onclick=()=>el('file').click();
+  el('file').onchange=async()=>{
+    const file=el('file').files[0];if(!file)return;
+    try {
+      const dati=JSON.parse(await file.text());
+      if (!Number.isSafeInteger(dati.ora) || !Array.isArray(dati.persone) || !dati.persone.length ||
+          dati.persone.some(p=>typeof p.id!=='string'||!Number.isFinite(p.prossima)||!p.stato?.mente)) throw new Error();
+      const nuovo=new Comunita(dati);
+      if(confirm('Caricare la comunità salvata al posto di quella corrente?'))apri(nuovo);
+    } catch {el('errore').textContent='Impossibile leggere questo salvataggio.'}
+    el('file').value='';
+  };
+  apri(creaCasa());
+  setInterval(()=>{
+    if(pausa)return;
+    try {
+      const inizio=performance.now();
+      mondo.avanza(+el('velocita').value,scegli);
+      el('costo').textContent=(performance.now()-inizio).toFixed(1)+' ms di calcolo';
+      mostra();
+    } catch(e) {el('pausa').click(); el('errore').textContent=e.message}
+  },1000);
+})();
+</script>
+</html>
