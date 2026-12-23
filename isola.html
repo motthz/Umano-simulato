@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homunculus · Isola</title>
+<style>
+:root{color-scheme:light;--verde:#195f56;--carta:#f7f6f0;--ink:#192f2c;--grigio:#496762;--bordo:#cdd6cd}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#8fb9c9;color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+#tela{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:25px}p{margin:0}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--bordo);border-radius:10px;background:#fff;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--verde)}button[aria-pressed=true],button[aria-expanded=true],#avanti{background:var(--verde);border-color:var(--verde);color:#fff}
+:focus-visible{outline:3px solid #d8432b;outline-offset:2px}
+.foglio{position:absolute;background:var(--carta);border-radius:16px;box-shadow:0 6px 28px #0a2a3344}
+#titolo{top:14px;left:14px;padding:14px 18px;max-width:300px}
+#titolo p{color:var(--grigio);font-size:15px;margin-top:6px}
+#viste{position:absolute;top:14px;right:14px;display:flex;gap:6px}
+#tempo{left:14px;right:14px;bottom:14px;margin:auto;max-width:640px;padding:10px 14px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center}
+#tempo output{font-variant-numeric:tabular-nums}#orologio{font:26px Georgia,serif}
+#meteo{color:var(--grigio);font-size:15px;text-align:right}
+#cursore{grid-column:1/4;width:100%;height:34px;margin:0;accent-color:var(--verde)}
+#giorni{display:flex;gap:6px;justify-content:center;align-items:center;font-size:15px}
+#giorni button{padding:0 12px}#data{white-space:nowrap}
+#lato{z-index:2;top:14px;right:14px;bottom:150px;width:330px;display:flex;flex-direction:column;overflow:hidden}
+#lato header{display:flex;gap:8px;padding:12px}#cerca{flex:1;min-height:44px;border:1px solid var(--bordo);border-radius:10px;background:#fff;padding:0 12px}
+#elenco{overflow:auto;padding:0 12px 12px;overscroll-behavior:contain}
+#elenco h3{font-size:14px;color:var(--grigio);font-weight:600;margin:12px 0 4px}
+#elenco button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid #e3e7df;border-radius:0;background:none;padding:6px 2px}
+#elenco small{color:var(--grigio);white-space:nowrap}
+#scheda{left:14px;top:166px;width:300px;padding:16px 18px;max-height:calc(100% - 300px);overflow:auto}
+#scheda header{display:flex;justify-content:space-between;gap:10px;align-items:start}
+#scheda header button{flex:none;width:44px;padding:0;margin:-8px -10px 0 0;border:0;background:none;font-size:24px}
+dl{display:grid;grid-template-columns:auto 1fr;margin:10px 0 0;font-size:15px}dt,dd{margin:0;padding:6px 0;border-top:1px solid #dfe4dc}dt{color:var(--grigio);padding-right:14px}dd{text-align:right}
+#nomi button{position:absolute;left:0;top:0;min-height:0;border:0;border-radius:7px;background:#f7f6f0e6;padding:2px 8px;font-size:13px;white-space:nowrap;box-shadow:0 1px 5px #0003;will-change:transform}
+#attesa{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:var(--verde);color:#fff;padding:24px;gap:10px}
+[hidden]{display:none!important}
+@media(max-width:760px){
+ #titolo{top:10px;left:10px;padding:10px 14px;max-width:calc(100% - 20px)}h1{font-size:25px}#titolo p{font-size:14px;margin-top:3px}
+ #viste{top:auto;bottom:150px;left:10px;right:10px;justify-content:center}#viste button{box-shadow:0 2px 10px #0003;padding:0 12px}
+ #tempo{left:10px;right:10px;bottom:10px;padding:8px 12px}#giorni button{padding:0 10px}.scelto #titolo{display:none}
+ #lato{top:auto;left:0;right:0;bottom:0;width:auto;height:68%;border-radius:18px 18px 0 0}
+ #scheda{left:10px;right:10px;top:auto;bottom:204px;width:auto;max-height:36%;padding:10px 16px}
+}
+</style>
+<body>
+<canvas id="tela" tabindex="0" aria-label="Isola in tre dimensioni. Trascina per spostarti, usa due dita o la rotella per avvicinarti e girare."></canvas>
+<div id="nomi"></div>
+<section id="titolo" class="foglio"><h1>L’isola</h1><p id="cifre"></p></section>
+<nav id="viste" aria-label="Viste"><button data-vista="isola">Isola</button><button data-vista="citta">Città</button><button data-vista="alto">Dall’alto</button><button id="apri" aria-expanded="false" aria-controls="lato">Luoghi</button></nav>
+<aside id="lato" class="foglio" hidden><header><input id="cerca" type="search" placeholder="Cerca un luogo o una via" aria-label="Cerca un luogo o una via"><button id="chiudi">Chiudi</button></header><div id="elenco"></div></aside>
+<article id="scheda" class="foglio" hidden aria-live="polite"><header><h2 id="nome"></h2><button id="via" aria-label="Chiudi la scheda">×</button></header><dl id="dati"></dl></article>
+<section id="tempo" class="foglio" aria-label="Ora e meteo">
+ <output id="orologio"></output>
+ <div id="giorni"><button id="ieri" aria-label="Giorno precedente">‹</button><span id="data"></span><button id="domani" aria-label="Giorno successivo">›</button><button id="avanti">Scorri</button></div>
+ <output id="meteo"></output>
+ <input id="cursore" type="range" min="0" max="1439" step="1" aria-label="Ora del giorno">
+</section>
+<div id="attesa" role="status"><h1>L’isola</h1><p id="messaggio">Sto costruendo le case…</p></div>
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script src="isola.js"></script>
+<script src="isola-vista.js"></script>
+<script>
+{
+  const el = id => document.getElementById(id), fermo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CATEGORIE = { ritrovo: 'Ritrovo', cibo: 'Cibo', cultura: 'Scuola e cultura', salute: 'Salute e sport', lavoro: 'Lavoro', natura: 'Natura', servizi: 'Servizi', casa: 'Case' };
+  const CIELI = { sereno: 'Sereno', nuvoloso: 'Nuvoloso', pioggia: 'Pioggia', temporale: 'Temporale' };
+  const PRINCIPALI = ['piazza', 'porto', 'municipio', 'faro', 'belvedere', 'lago', 'spiaggia', 'fattoria', 'fattoria-2', 'eolico', 'scuola', 'clinica', 'teatro', 'mercato', 'biblioteca', 'parco', 'campo', 'bosco', 'spiaggia-2', 'cimitero', 'energia', 'serre', 'mulino', 'acquedotto', 'cantiere', 'locanda', 'bagni', 'palestra', 'osteria', 'magazzino', 'arti', 'emporio'];
+  const crea = (tag, testo) => { const e = document.createElement(tag); if (testo !== undefined) e.textContent = testo; return e; };
+  let isola, vista, ora = new Date().setHours(10, 0, 0, 0), scelto = null, scorre = false, sporco = true;
+  const cartelli = [];
+
+  function mostraOra() {
+    const d = new Date(ora), m = isola.meteo(ora);
+    vista.imposta(ora);
+    el('orologio').textContent = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    el('data').textContent = d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+    el('meteo').textContent = CIELI[m.cielo] + ' ' + Math.round(m.temperatura) + '°';
+    el('cursore').value = d.getHours() * 60 + d.getMinutes();
+    if (scelto) mostraScheda();
+    sporco = true;
+  }
+  function mostraScheda() {
+    const l = isola.luoghi.get(scelto), a = isola.ambiente(scelto, ora), e = isola.edifici[l.edificio], casa = l.tipo === 'casa';
+    const righe = [];
+    if (casa) {
+      const interni = e.luoghi.map(k => isola.luoghi.get(k));
+      el('nome').textContent = l.nome.replace(/, interno \d+$/, '');
+      if (interni.length > 1) righe.push(['Alloggi', interni.length]);
+      righe.push(['Posti letto', interni.reduce((n, x) => n + x.posti, 0)]);
+    } else {
+      el('nome').textContent = l.nome;
+      righe.push(['Adesso', isola.aperto(scelto, ora) ? 'aperto' : 'chiuso'], ['Orario', l.apre || l.chiude < 24 ? l.apre + ' – ' + l.chiude : 'sempre aperto'], ['Capienza', l.posti + ' persone']);
+      if (l.lavoro) righe.push(['Posti di lavoro', l.lavoro]);
+      righe.push(['Si può', l.azioni.filter(x => x !== 'lavora').join(', ')]);
+    }
+    righe.push(['Temperatura', Math.round(a.temperatura) + '°']);
+    if (scelto !== 'piazza') { const p = isola.percorso('piazza', scelto); righe.push(['Dalla piazza', p.minuti + ' min a piedi, ' + p.metri + ' m']); }
+    el('dati').replaceChildren(...righe.flatMap(([k, v]) => [crea('dt', k), crea('dd', v)]));
+  }
+  function seleziona(id, vola = true) {
+    scelto = id;
+    el('scheda').hidden = !id;
+    vista.seleziona(id, id && id !== 'piazza' ? isola.percorso('piazza', id) : null);
+    sporco = true;
+    if (id) mostraScheda();
+    misura();
+    if (!id) return;
+    const l = isola.luoghi.get(id);
+    if (vola) vista.vola(l.x, l.z, l.tipo === 'casa' ? 95 : { eolico: 330, lago: 260, belvedere: 200, spiaggia: 260 }[l.tipo] || 150);
+    if (innerWidth <= 760) lato(false);
+  }
+  function misura() {
+    const scheda = innerWidth <= 760 && scelto ? el('scheda').offsetHeight + 60 : 0;
+    document.body.classList.toggle('scelto', !!scelto);
+    vista.misura(innerWidth, innerHeight, (innerWidth <= 760 ? 150 : 100) + scheda);
+    sporco = true;
+  }
+  function lato(aperto) {
+    el('lato').hidden = !aperto;
+    el('apri').setAttribute('aria-expanded', aperto);
+    if (aperto) elenco();
+  }
+  function elenco() {
+    const q = el('cerca').value.trim().toLowerCase(), gruppi = {};
+    let n = 0;
+    for (const l of isola.luoghi.values()) {
+      if (q ? !(l.nome + ' ' + l.tipo + ' ' + l.azioni.join(' ')).toLowerCase().includes(q) || (l.tipo === 'casa' && !l.nome.toLowerCase().includes(q)) : l.tipo === 'casa') continue;
+      if (++n > 120) break;
+      (gruppi[l.categoria] ||= []).push(l);
+    }
+    const righe = [];
+    for (const k in CATEGORIE) if (gruppi[k]) {
+      righe.push(crea('h3', CATEGORIE[k]));
+      for (const l of gruppi[k]) {
+        const b = crea('button');
+        b.append(crea('span', l.nome), crea('small', l.tipo === 'casa' ? l.posti + (l.posti === 1 ? ' letto' : ' letti') : isola.percorso('piazza', l.id).minuti + ' min'));
+        b.onclick = () => seleziona(l.id);
+        righe.push(b);
+      }
+    }
+    el('elenco').replaceChildren(...(righe.length ? righe : [crea('p', 'Nessun luogo con questo nome.')]));
+  }
+  // Solo i nomi che non si coprono fra loro, a partire dai più importanti.
+  function nomi() {
+    const messi = [];
+    for (const c of cartelli) {
+      const p = vista.proietta(c.x, c.y, c.z), w = c.w ||= c.b.offsetWidth, r = [p.x - w / 2, p.y - 24, p.x + w / 2, p.y];
+      const visibile = p.davanti && p.distanza < c.lontano && r[0] > 4 && r[2] < innerWidth - 4 && r[1] > 4 && r[3] < innerHeight - 120 && c.id !== scelto
+        && !messi.some(m => r[0] < m[2] + 6 && r[2] > m[0] - 6 && r[1] < m[3] + 4 && r[3] > m[1] - 4);
+      c.b.style.visibility = visibile ? 'visible' : 'hidden';
+      if (visibile) { messi.push(r); c.b.style.transform = 'translate(' + r[0].toFixed(1) + 'px,' + r[1].toFixed(1) + 'px)'; }
+    }
+  }
+  function inquadra(quale) {
+    const stretto = innerWidth < innerHeight ? 1.5 : 1;
+    if (quale === 'isola') vista.vola(0, 180, 1750 * stretto, .55, .3);
+    if (quale === 'citta') vista.vola(0, 500, 560 * stretto, .5, .32);
+    if (quale === 'alto') vista.vola(0, 440, 1000 * stretto, 1.5, 0);
+    sporco = true;
+  }
+
+  function avvia() {
+    isola = new Homunculus.Isola();
+    vista = new Homunculus.Vista(el('tela'), isola);
+    const r = isola.riepilogo(), n = x => x.toLocaleString('it-IT');
+    el('cifre').textContent = n(r.postiLetto) + ' posti letto in ' + n(r.alloggi) + ' alloggi, ' + r.luoghiComuni + ' luoghi comuni. Nessun abitante, per ora.';
+    PRINCIPALI.forEach((id, k) => {
+      const l = isola.luoghi.get(id), e = isola.edifici[l.edificio], b = crea('button', l.nome);
+      b.tabIndex = -1; b.onclick = () => seleziona(id); el('nomi').append(b);
+      cartelli.push({ id, b, x: e ? e.x : l.x, z: e ? e.z : l.z, y: e ? e.y + e.h + 5 : l.y + ({ faro: 32, eolico: 70, acquedotto: 27 }[id] || 7), lontano: k < 10 ? 5000 : k < 24 ? 1500 : 650 });
+    });
+    addEventListener('resize', misura); misura();
+    mostraOra(); inquadra('citta'); vista.disegna(0);
+    vista.c.addEventListener('change', () => { sporco = true; });
+    let giu = null, tocchi = 0;
+    el('tela').addEventListener('pointerdown', e => { vista.volo = null; tocchi++; giu = tocchi === 1 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; });
+    el('tela').addEventListener('pointercancel', () => { tocchi = Math.max(0, tocchi - 1); giu = null; });
+    addEventListener('pointerup', e => {
+      tocchi = Math.max(0, tocchi - 1);
+      if (e.target !== el('tela') || !giu || Math.hypot(e.clientX - giu.x, e.clientY - giu.y) > 7 || e.timeStamp - giu.t > 500) return;
+      seleziona(vista.tocca(e.clientX, e.clientY), false); giu = null;
+    });
+    document.querySelectorAll('[data-vista]').forEach(b => { b.onclick = () => inquadra(b.dataset.vista); });
+    el('apri').onclick = () => lato(el('lato').hidden);
+    el('chiudi').onclick = () => lato(false);
+    el('via').onclick = () => seleziona(null);
+    el('cerca').oninput = elenco;
+    el('cursore').oninput = () => { const m = el('cursore').valueAsNumber; ora = new Date(ora).setHours(Math.floor(m / 60), m % 60, 0, 0); mostraOra(); };
+    for (const [id, g] of [['ieri', -1], ['domani', 1]]) el(id).onclick = () => { const d = new Date(ora); d.setDate(d.getDate() + g); ora = d.getTime(); mostraOra(); };
+    el('avanti').onclick = () => { scorre = !scorre; el('avanti').textContent = scorre ? 'Ferma' : 'Scorri'; };
+    addEventListener('keydown', e => { if (e.key === 'Escape') { if (!el('lato').hidden) lato(false); else seleziona(null); } });
+    el('attesa').hidden = true;
+
+    // Circa 30 immagini al secondo: basta al mare e risparmia la batteria.
+    let ultimo = performance.now(), accumulo = 0;
+    function ciclo(t) {
+      requestAnimationFrame(ciclo);
+      const dt = Math.min(.1, (t - ultimo) / 1000);
+      if (dt < .028 && !vista.volo) return;
+      ultimo = t;
+      if (scorre) { accumulo += dt * 20; if (accumulo >= 2) { ora += Math.floor(accumulo) * 60000; accumulo %= 1; mostraOra(); } }
+      if (fermo && !sporco && !vista.volo) return;
+      sporco = false;
+      vista.disegna(fermo ? 0 : dt);
+      nomi();
+    }
+    requestAnimationFrame(ciclo);
+  }
+  setTimeout(() => {
+    try { avvia(); } catch (e) {
+      console.error(e);
+      el('attesa').hidden = false;
+      el('messaggio').textContent = window.THREE ? 'Questo browser non riesce a mostrare il 3D. Prova con un browser aggiornato.' : 'Manca la cartella lib accanto a questa pagina.';
+    }
+  }, 60);
+}
+</script>
+</body>
+</html>
