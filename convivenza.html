@@ -28,20 +28,38 @@ fieldset{border:0;padding:0;display:flex;flex-wrap:wrap;gap:1em}input[type=range
 </nav>
 <p id="errore" role="alert"></p>
 <main>
- <section><h2 id="totale"></h2><p>Seleziona una persona per osservarla.</p><div id="elenco"></div></section>
+ <section><h2 id="totale"></h2>
+ <p><label>Cerca per nome <input type="search" id="cerca" style="width:12em;max-width:100%"></label>
+ <label>Luogo <select id="zona"></select></label></p>
+ <p id="conteggio"></p><div id="elenco"></div></section>
  <article><small id="stato"></small><h2 id="nome"></h2><p id="aspetto"></p>
  <fieldset><legend id="luogo"></legend>
  <label>Luce <input id="luce" type="range" min="0" max="1" step=".05"></label>
  <label>Rumore <input id="rumore" type="range" min="0" max="1" step=".05"></label>
+ <label>Temperatura <input id="temperatura" type="number" min="-10" max="45" step="1"> °C</label>
+ <label>Umidità <input id="umidita" type="range" min="0" max="1" step=".05"><output id="umiditaVal"></output></label>
+ <label>Vento <input id="vento" type="range" min="0" max="1" step=".05"></label>
+ <label>Pioggia <input id="pioggia" type="checkbox" style="width:auto"></label>
+ <button id="allarme">Simula una sirena per 1 min</button>
  </fieldset>
+ <p id="reazione" role="status" hidden></p>
+ <small>ATTIVITÀ</small><p id="fase"></p>
+ <p id="appuntamento" hidden></p>
+ <p id="percorso" hidden></p>
+ <progress id="lavoro" max="1" aria-label="Avanzamento della fase"></progress>
+ <dl id="risultati"></dl><canvas hidden id="foglio" width="160" height="160" aria-label="Ultimo disegno"></canvas>
  <p>Ultime percezioni <small>· tempo simulato</small></p><dl id="sensi"></dl>
  <small>CORPO</small>
- <dl id="corpo"></dl><p id="sensazioni"></p><small>ULTIMO RICORDO</small><p id="ricordo"></p>
+ <dl id="corpo"></dl><p id="sensazioni"></p>
+ <details><summary>Sonno e risvegli</summary><p id="riposo"></p><p id="risvegli"></p><p id="sogno"></p></details>
+ <small>ULTIMO RICORDO</small><p id="ricordo"></p>
  <small>LEGAMI</small><p id="legami"></p></article>
 </main>
 <footer><label>Persone <input id="numero" type="number" min="1" max="500" value="4"></label>
+ <label>Scenario <select id="scenario"><option value="casa">Casa</option><option value="quartiere">Casa, piazza e parco</option></select></label>
  <button id="crea">Nuova comunità</button><small>Esporta prima di chiudere per conservare questa vita.</small></footer>
 <script src="umano.js"></script>
+<script src="attivita.js"></script>
 <script src="comunita.js"></script>
 <script>
 (() => {
@@ -49,39 +67,160 @@ fieldset{border:0;padding:0;display:flex;flex-wrap:wrap;gap:1em}input[type=range
   const el = id => document.getElementById(id);
   let mondo, selezione, pausa = false;
   const righe = new Map();
-  function mostra() {
-    el('ora').textContent = new Date(mondo.ora).toLocaleString('it-IT', {dateStyle:'medium',timeStyle:'short'});
+  const dataOra = new Intl.DateTimeFormat('it-IT', {dateStyle:'medium',timeStyle:'short'});
+  const campi = new Map();
+  function aggiornaCampo(gruppo, nome, valore) {
+    let dd = campi.get(nome);
+    if (!dd) {
+      const dt = document.createElement('dt');
+      dt.textContent = nome;
+      dd = document.createElement('dd');
+      campi.set(nome,dd);
+      el(gruppo).append(dt,dd);
+    }
+    if (dd.textContent !== String(valore)) dd.textContent = valore;
+  }
+  function filtra() {
+    const nome = el('cerca').value.trim().toLowerCase(), zona = el('zona').value;
+    let visibili = 0;
     for (const [id,p] of mondo.persone) {
       const r = righe.get(id);
-      r.setAttribute('aria-pressed', id === selezione);
-      r.lastChild.textContent = p.u.cosciente ? p.azione || 'in attesa' : p.u.s.vita.stato;
+      const mostra = (!nome || r.dataset.nome.includes(nome)) &&
+        (!zona || zona === (p.viaggio ? 'viaggio' : 'luogo:' + p.luogo));
+      if (r.hidden === mostra) {
+        r.hidden = !mostra;
+        r.style.display = mostra ? '' : 'none';
+      }
+      if (mostra) visibili++;
+    }
+    const testo = visibili ? visibili + ' in elenco · seleziona una persona' : 'Nessuna corrispondenza';
+    if (el('conteggio').textContent !== testo) el('conteggio').textContent = testo;
+  }
+  el('cerca').oninput = filtra;
+  el('zona').onchange = filtra;
+  function mostra() {
+    el('ora').textContent = dataOra.format(mondo.ora);
+    if (el('zona').value) filtra();
+    for (const [id,p] of mondo.persone) {
+      const r = righe.get(id);
+      if (r.getAttribute('aria-pressed') !== String(id === selezione)) r.setAttribute('aria-pressed', id === selezione);
+      const azione = p.u.cosciente ? p.azione || 'in attesa' : p.u.s.vita.stato;
+      if (r.lastChild.textContent !== azione) r.lastChild.textContent = azione;
     }
     const persona = mondo.persone.get(selezione), { u } = persona;
     const ambiente = mondo.ambienteDi(persona);
-    el('luogo').textContent = 'Ambiente · ' + persona.luogo;
+    el('luogo').textContent = persona.viaggio ? 'Verso ' + persona.viaggio.destinazione + ' · ' +
+      Math.ceil(persona.viaggio.restano) + ' m' : 'Ambiente · ' + persona.luogo;
+    for (const id of ['luce','rumore','allarme','temperatura','umidita','vento']) el(id).disabled = !!persona.viaggio;
+    el('vento').disabled ||= !!ambiente.riparato;
+    el('pioggia').disabled = !!persona.viaggio || !!ambiente.riparato;
+    el('pioggia').checked = !!ambiente.pioggia;
+    if (document.activeElement !== el('temperatura')) el('temperatura').value = ambiente.temperatura ?? 12;
+    el('umidita').value = ambiente.umidita ?? .45;
+    el('umiditaVal').textContent = Math.round(el('umidita').valueAsNumber * 100) + '%';
+    el('vento').value = ambiente.vento ?? 0;
     el('luce').value = ambiente.luce ?? u.s.organi.occhi.luce;
     el('rumore').value = ambiente.rumore ?? u.s.organi.udito.rumore;
-    el('sensi').replaceChildren();
     for (const senso of Umano.SENSI) {
       const traccia = u.s.percezioni[senso];
-      const dt = document.createElement('dt'), dd = document.createElement('dd');
-      dt.textContent = senso;
-      dd.textContent = traccia ? traccia.testo + ' · ' + Math.floor((mondo.ora - traccia.t) / 60000) + ' min fa' : '—';
-      el('sensi').append(dt,dd);
+      aggiornaCampo('sensi',senso,traccia ? traccia.testo + ' · ' + Math.floor((mondo.ora - traccia.t) / 60000) + ' min fa' : '—');
     }
     const { fisiologia:f, organi:o, mente:m, corpo:n } = u.s;
+    const allerta = u.livelloAllerta();
+    el('reazione').hidden = !m.allerta.causa || allerta < 1;
+    el('reazione').textContent = m.allerta.causa + ' · ' + Math.floor((mondo.ora - m.allerta.t) / 60000) +
+      ' min fa · allerta ' + allerta.toFixed(1) + '/10';
+    const fase = Attivita.fase(persona), j = persona.progetto;
+    const incontro = m.appuntamento;
+    const tratta = persona.ultimoPercorso, acqua = persona.borraccia;
+    el('percorso').hidden = !tratta && !acqua;
+    el('percorso').textContent = [
+      acqua && 'Borraccia ' + Math.round(100 * acqua.acqua / acqua.capacita) + '%',
+      tratta && 'Ultimo tragitto da ' + tratta.da + ' a ' + tratta.a + ' · ' + Math.round(tratta.metri) +
+        ' m in ' + tratta.minuti.toFixed(1) + ' min · soste ' + tratta.sosteMinuti.toFixed(1) + ' min' +
+        (Number.isFinite(tratta.passi) ? ' · '+tratta.passi+' passi' : '') +
+        (Number.isFinite(tratta.dislivello) ? ' · dislivello '+tratta.dislivello.toFixed(1)+' m' : '')
+    ].filter(Boolean).join(' · ');
+    el('appuntamento').hidden = !incontro;
+    if (incontro) el('appuntamento').textContent = 'Appuntamento con ' + incontro.chi + ' · ' +
+      incontro.luogo + ' · ' + dataOra.format(incontro.ora) +
+      (Number.isFinite(incontro.partenza) && persona.luogo !== incontro.luogo ?
+        ' · partenza prevista '+dataOra.format(incontro.partenza)+' · viaggio stimato '+incontro.viaggioMinuti+' min' : '');
+    el('fase').textContent = fase ? (persona.azione === j.azione ? '' : 'In pausa · ') + fase.nome : persona.azione || 'In attesa';
+    el('lavoro').hidden = !fase;
+    if (fase) el('lavoro').value = j.lavoro / fase.minuti;
+    el('risultati').replaceChildren();
+    for (const [azione,esito] of Object.entries(persona.esiti).sort((a,b) => b[1].ora - a[1].ora)) {
+      const dt=document.createElement('dt'), dd=document.createElement('dd');
+      dt.textContent = Attivita.programma(azione)?.abilita || azione;
+      dd.textContent = esito.testo + (esito.minutiPersi > 0 ?
+        ' · ' + esito.minutiPersi.toFixed(1) + ' min per ritrovare il filo' : '');
+      if (azione === 'calcola' && Array.isArray(esito.spese) && Number.isFinite(esito.controllo)) {
+        const euro = n => (n/100).toFixed(2).replace('.',',');
+        const conti = [esito.primo,esito.controllo,esito.verifica].filter(Number.isFinite);
+        dd.textContent += ' Voci (€) ' + esito.spese.map(euro).join(' + ') +
+          ' · Tentativi ' + conti.map(euro).join(' → ') +
+          (esito.riuscito ? ' · Totale corretto' : ' · Totale errato');
+      }
+      el('risultati').append(dt,dd);
+    }
+    const foglio = el('foglio'), disegno = persona.esiti.disegna;
+    foglio.hidden = !disegno;
+    if (disegno) {
+      const ctx = foglio.getContext('2d');
+      ctx.fillStyle = '#fff9e8'; ctx.fillRect(0,0,160,160);
+      ctx.strokeStyle = '#354555'; ctx.lineWidth = 2;
+      for (const linea of disegno.linee) {
+        ctx.beginPath();
+        for (let i=0; i<linea.length; i+=2) ctx.lineTo(linea[i]*1.6,linea[i+1]*1.6);
+        ctx.stroke();
+      }
+    }
     el('nome').textContent = selezione;
     el('stato').textContent = u.s.ritmo.dormiva && u.cosciente ? 'Sonno · ' + u.s.sonno.fase : u.s.vita.stato + ' · ' + u.s.emo;
     el('aspetto').textContent = u.aspetto();
     el('sensazioni').textContent = u.sensazioniCorpo();
     el('ricordo').textContent = m.episodi.at(-1)?.txt || 'Nessun episodio ancora.';
+    const periodo = u.s.sonno.periodo;
+    const sogno = m.sogni.at(-1);
+    el('sogno').textContent = sogno ? 'Ultimo sogno · ' + dataOra.format(sogno.t) + ' · ' +
+      (u.s.sogno || 'Non ricorda la scena.') + (sogno.emo ? ' Emozione al risveglio · ' + sogno.emo : '') :
+      'Nessun sogno registrato.';
+    el('riposo').textContent = periodo ? 'Ultimo periodo di sonno · ' +
+      Math.round(periodo.minuti) + ' min di sonno, ' + Math.round(periodo.veglia) + ' min di veglia · ' +
+      Math.round(periodo.profondo) + ' min di sonno profondo, ' + Math.round(periodo.rem) + ' min REM · ' +
+      Math.round(periodo.riposo / periodo.minuti * 100) + '% di riposo effettivo' : 'Ancora nessun periodo di sonno.';
+    el('risvegli').textContent = u.s.sonno.risvegli.filter(x => mondo.ora - x.ora < 864e5)
+      .slice(-4).map(x => dataOra.format(x.ora) + ' · ' + x.causa).join(' / ') || 'Nessun risveglio registrato nelle ultime 24 ore.';
     el('legami').textContent = m.relazioni.slice(-6).map(x => x.chi + ' · fiducia ' + x.rapporto.fiducia.toFixed(1) + '/10').join(' / ') || 'Ancora nessuno.';
-    el('corpo').replaceChildren();
     for (const [nome,valore] of [['Battito',Math.round(f.battito)+' bpm'],['Respiro',Math.round(f.respiro)+'/min'],
       ['Portata cardiaca',o.cuore.portataLMin.toFixed(1)+' L/min'],['Energia',Math.round(n.energia)+'/100'],
-      ['Idratazione',Math.round(n.sete)+'/100'],['Sazietà',Math.round(n.fame)+'/100'],['Tensione',m.tensione.toFixed(1)+'/10']]) {
-      const dt=document.createElement('dt'), dd=document.createElement('dd');
-      dt.textContent=nome; dd.textContent=valore; el('corpo').append(dt,dd);
+      ['Idratazione',Math.round(n.sete)+'/100'],['Sazietà',Math.round(n.fame)+'/100'],['Tensione',m.tensione.toFixed(1)+'/10'],
+      ['Fatica mentale', m.faticaMentale.toFixed(1)+'/10'], ['Concentrazione', Math.round(o.cervello.concentrazione*100)+'%'],
+      ['Pressione del sonno', Math.round(o.cervello.pressioneSonno*100)+'%'],
+      ['Cali di attenzione nel compito', j?.cali || 0],
+      ['Passi di oggi', o.locomozione.passiOggi], ['Distanza di oggi', Math.round(o.locomozione.metriOggi)+' m'],
+      ['Fatica da discesa',Math.round((o.muscoli.faticaFrenata || 0)*100)+'%'],
+      ['Andatura', (o.locomozione.velocitaMS * 3.6).toFixed(1)+' km/h'],
+      ['Postura', o.vasi.postura], ['Ritorno venoso relativo', o.vasi.ritorno.toFixed(2)],
+      ['Capogiro', Math.round(o.vasi.capogiro*100)+'%'],
+      ['Fatica vocale', Math.round(o.laringe.fatica*100)+'%'],['Masticazioni',o.bocca.masticazioni],
+      ['Sforzo di ascolto',Math.round((o.udito.sforzoAscolto || 0)*100)+'%'],
+      ['Ultime voci sovrapposte',o.udito.ultimoIncrocio ? o.udito.ultimoIncrocio.numero+
+        (o.udito.ultimoIncrocio.distinta ? ' · una distinta' : ' · parole confuse') : '—'],
+      ['Deglutizioni',o.bocca.deglutizioni],['Fatica mandibolare',Math.round(o.bocca.faticaMandibola*100)+'%'],
+      ['Saliva relativa',o.bocca.saliva.toFixed(2)],['Risposta agli aromi',(o.bocca.anticipazione || 0).toFixed(2)],
+      ['Ultimo alimento',m.pasti?.at(-1)?.cibo || '—'],
+      ['Bocconi ingeriti',persona.piatto ? persona.piatto.ingeriti+' / '+persona.piatto.piano.bocconi : '—'],
+      ['Porzione prevista',o.bocca.ultimoPasto ? o.bocca.ultimoPasto.bocconi+' bocconi · '+
+        o.bocca.ultimoPasto.cicli+' masticazioni · '+Math.round(o.bocca.ultimoPasto.secondi)+' s di lavoro orale' : '—'],
+      ['Avversioni alimentari',Object.entries(m.avversioni || {}).filter(([,v])=>v>=2)
+        .map(([nome,v])=>nome+' ('+v.toFixed(1)+'/10)').join(', ') || '—'],
+      ['Calore corporeo', Math.round(n.calore)+'/100'],['Sudorazione',Math.round(f.sudore)+'/100'],
+      ['Vestiti bagnati',Math.round(u.s.bagnato)+'%'],
+      ['Ventilazione alveolare',o.polmoni.ventilazioneAlveolare.toFixed(1)+' L/min'],
+      ['Fatica della presa',Math.round(o.muscoli.faticaPresa*100)+'%'],['Fatica visiva',Math.round(o.occhi.faticaVicino*100)+'%']]) {
+      aggiornaCampo('corpo',nome,valore);
     }
   }
   function apri(nuovo) {
@@ -89,22 +228,39 @@ fieldset{border:0;padding:0;display:flex;flex-wrap:wrap;gap:1em}input[type=range
     mondo=nuovo; selezione=mondo.persone.keys().next().value;
     el('totale').textContent=mondo.persone.size === 1 ? 'Una persona' : mondo.persone.size + ' persone';
     righe.clear(); el('elenco').replaceChildren();
+    el('cerca').value = '';
+    el('zona').replaceChildren(new Option('Tutti',''), new Option('In viaggio','viaggio'));
+    const luoghi = new Set(mondo.ambienti.keys());
+    for (const p of mondo.persone.values()) luoghi.add(p.luogo);
+    for (const luogo of luoghi) el('zona').add(new Option(luogo, 'luogo:' + luogo));
     for (const id of mondo.persone.keys()) {
       const b=document.createElement('button');
+      b.dataset.nome = id.toLowerCase();
       b.append(document.createElement('strong'),document.createElement('span'));
       b.firstChild.textContent=id;
       b.onclick=()=>{selezione=id;mostra()};
       righe.set(id,b); el('elenco').append(b);
     }
-    el('errore').textContent=''; mostra();
+    el('errore').textContent=''; filtra(); mostra();
   }
   el('pausa').onclick=()=>{pausa=!pausa;el('pausa').textContent=pausa?'Riprendi':'Pausa'};
-  for (const k of ['luce','rumore']) el(k).oninput = () => {
+  el('allarme').onclick=()=>{
+    const luogo = mondo.persone.get(selezione).luogo;
+    mondo.emetti(luogo, { senso:'udito', testo:'Una sirena improvvisa', intensita:1, pericolo:true }, 1);
+  };
+  el('pioggia').onchange = () => {
+    const luogo = mondo.persone.get(selezione).luogo;
+    mondo.ambienti.set(luogo, { ...mondo.ambienti.get(luogo), pioggia: el('pioggia').checked });
+  };
+  for (const k of ['luce','rumore','temperatura','umidita','vento']) el(k).oninput = () => {
+    if (!el(k).validity.valid || !Number.isFinite(el(k).valueAsNumber)) return;
+    if (k === 'umidita') el('umiditaVal').textContent = Math.round(el(k).valueAsNumber * 100) + '%';
     const luogo = mondo.persone.get(selezione).luogo;
     mondo.ambienti.set(luogo, { ...mondo.ambienti.get(luogo), [k]: el(k).valueAsNumber });
   };
   el('crea').onclick=()=>{
-    if (el('numero').reportValidity() && el('numero').valueAsNumber > 0 && confirm('Sostituire la comunità corrente?')) apri(creaCasa(el('numero').valueAsNumber));
+    const crea = el('scenario').value === 'quartiere' ? Homunculus.creaQuartiere : creaCasa;
+    if (el('numero').reportValidity() && el('numero').valueAsNumber > 0 && confirm('Sostituire la comunità corrente?')) apri(crea(el('numero').valueAsNumber));
   };
   el('salva').onclick=()=>{
     const a=document.createElement('a');

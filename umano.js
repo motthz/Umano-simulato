@@ -29,33 +29,45 @@ function calendario(ora) {
 // Compartimenti funzionali, non geometrie. Le riserve sono punti di simulazione.
 function organiIniziali() {
   return {
-    occhi: { luce: .6, adattamentoBuio: 0 },
-    udito: { rumore: 0, affaticamento: 0 },
+    occhi: { luce: .6, adattamentoBuio: 0, faticaVicino: 0 },
+    udito: { rumore: 0, affaticamento: 0, sforzoAscolto: 0 },
+    vestibolo: { stabilita: 1, compensazione: 0 },
+    locomozione: { cadenza: 0, passoM: 0, velocitaMS: 0, passi: 0, frazione: 0,
+      metri: 0, salitaM: 0, discesaM: 0, giorno: '', passiOggi: 0, metriOggi: 0 },
     naso: { congestione: 0, odori: [] },
     lingua: { secchezza: 0 },
+    bocca: { saliva: .8, secrezione: .8, faticaMandibola: 0, masticazioni: 0, deglutizioni: 0 },
+    laringe: { fatica: 0, fonazioneSecondi: 0 },
     articolazioni: { rigidita: 0, immobilita: 0 },
     immunita: { infiammazione: 0 },
-    linfa: { gonfiore: 0 },
-    ipotalamo: { crh: .3, sete: 0 },
+    linfa: { gonfiore: 0, lipidi: 0 },
+    ipotalamo: { crh: .3, sete: 0, deficit: 0 },
+    tessutoAdiposo: { riserva: 400, leptina: .5, mobilizzazione: 0 },
     ipofisi: { acth: .3, adh: .3, tsh: .5, gonadotropine: .5 },
     tiroide: { attivita: .5 },
     gonadi: { attivita: .5 },
     scheletro: { carico: 0, riserva: .8 },
-    vasi: { tono: .5, pressioneRelativa: 1 },
-    surreni: { stimolo: .3 },
+    vasi: { tono: .5, pressioneRelativa: 1, postura: 'seduto', stasi: .08,
+      ritorno: 1, riflesso: 0, capogiro: 0, transizione: 0 },
+    surreni: { stimolo: .3, aldosterone: .15 },
     sistemaAutonomo: { simpatico: .2, parasimpatico: .5 },
     cuore: { gittataMl: 70, portataLMin: 5.04, battiti: 0 },
-    polmoni: { volumeCorrenteMl: 500, ventilazioneLMin: 7, scambio: 1, respiri: 0 },
-    sangue: { ossigenazione: 1, disponibilita: 1, nutrienti: 20 },
-    cervello: { lucidita: 1 },
-    muscoli: { richiesta: 1, debitoOssigeno: 0, fatica: 0 },
-    stomaco: { svuotamento: 0 },
-    tenue: { contenuto: 0, assorbimento: 0 },
+    polmoni: { volumeCorrenteMl: 500, ventilazioneLMin: 7, scambio: 1, respiri: 0,
+      spazioMortoMl: 150, ventilazioneAlveolare: 4.9, resistenza: 0, lavoro: 0 },
+    troncoEncefalico: { stimoloRespiratorio: 0 },
+    sangue: { ossigenazione: 1, disponibilita: 1, nutrienti: 20, aminoacidi: .6, caricoSalino: 0, co2Relativa: 1 },
+    cervello: { lucidita: 1, concentrazione: 0, pressioneSonno: .2, continuita: 1,
+      accumuloCali: 0, cali: 0, ultimoCalo: null },
+    muscoli: { richiesta: 1, debitoOssigeno: 0, fatica: 0, faticaPresa: 0, faticaFrenata: 0 },
+    stomaco: { svuotamento: 0, grassi: 0, proteine: 0, fibre: 0, acqua: 0, sale: 0, grelina: .25 },
+    tenue: { contenuto: 0, assorbimento: 0, grassi: 0, proteine: 0, cck: 0 },
+    colecisti: { riserva: .8, flusso: 0 },
     colon: { residuiInArrivo: 0 },
-    pancreas: { insulina: 0, glucagone: 0 },
+    pancreas: { insulina: 0, glucagone: 0, enzimi: .2 },
     fegato: { glicogeno: 40 },
-    reni: { diuresi: 0, concentrazione: 0 },
-    pelle: { dispersione: 0, isolamento: 0 }
+    reni: { diuresi: 0, concentrazione: 0, perfusione: 1, filtrazione: 1,
+      renina: .1, angiotensina: .1, riassorbimento: .5, escrezioneSale: 0 },
+    pelle: { dispersione: 0, isolamento: 0, evaporazione: 0, sudoreResiduo: 0, esposizioneSolare: 0 }
   };
 }
 
@@ -66,7 +78,8 @@ function statoIniziale() {
     sensibilita: { vista: 1, udito: 1, olfatto: 1, gusto: 1, tatto: 1 },
     percezioni: {},
     vita: { stato: 'cosciente', crisi: 0, fine: null, minuti: 0 },
-    sonno: { fase: 'veglia', durata: 0, riposo: 0, qualita: 0, ultimaNotte: null },
+    sonno: { fase: 'veglia', durata: 0, riposo: 0, qualita: 0, ultimaNotte: null,
+      disturbo: 0, causa: '', risvegli: [], profondo: 0, rem: 0 },
     corpo: { fame: 60, sete: 52, energia: 72, calore: 45, salute: 92, compagnia: 40 },
     bagnato: 0, febbre: 0, ferite: [],
     organi: organiIniziali(),
@@ -85,6 +98,7 @@ function statoIniziale() {
       fontiFatti: {}, // per ogni fatto, le ultime osservazioni, testimonianze o deduzioni
       abilita: {}, rapporto: { fiducia: 2, affetto: 1, storia: [] },
       interlocutore: '', relazioni: [], // rapporto, contatto, limiti e impegni distinti per persona
+      nozioni: [], // associazioni domanda-risposta, con fonte e durata del ricordo
       luoghi: {}, creazioni: [], storia: '', umore: { valenza: -1, attivazione: 6 },
       allerta: { livello: 0, t: 0, causa: '' }, // dopo uno spavento resta sul chi vive per ore
       chimica: { dopamina: 50, serotonina: 50, cortisolo: 35, ossitocina: 35, endorfine: 25, adrenalina: 12, melatonina: 10, recettori: 1, stressCronico: 0, t: 0 }, // gli ormoni e i neurotrasmettitori (mai mostrati: si sentono solo nel corpo)
@@ -173,12 +187,17 @@ class Umano {
     },
     sangue: ['plasma', 'eritrociti', 'leucociti', 'piastrine'],
     cervello: ['emisferi cerebrali', 'diencefalo', 'tronco encefalico', 'cervelletto'],
+    vestibolo: ['utricolo', 'sacculo', 'canali semicircolari', 'nervo vestibolare'],
     muscoli: ['fasci', 'fibre muscolari', 'miofibrille', 'sarcomeri'],
+    tessutoAdiposo: ['depositi sottocutanei', 'depositi viscerali', 'adipociti'],
     stomaco: ['cardias', 'fondo', 'corpo', 'antro', 'piloro'],
+    bocca: ['denti', 'palato', 'lingua', 'parotidi', 'ghiandole sottomandibolari', 'ghiandole sottolinguali'],
+    laringe: ['epiglottide', 'glottide', 'pliche vocali', 'cartilagine tiroidea', 'cricoide'],
     tenue: ['duodeno', 'digiuno', 'ileo'],
     colon: ['ascendente', 'trasverso', 'discendente', 'sigmoideo'],
     pancreas: ['testa', 'corpo', 'coda', 'acini', 'isole endocrine'],
     fegato: ['lobuli', 'sinusoidi', 'epatociti', 'canalicoli biliari'],
+    colecisti: ['fondo', 'corpo', 'collo', 'dotto cistico'],
     reni: { lati: ['destro', 'sinistro'], nefrone: ['corpuscolo renale', 'tubulo prossimale', 'ansa di Henle', 'tubulo distale'] },
     pelle: ['epidermide', 'derma', 'ghiandole sudoripare', 'recettori sensoriali']
   };
@@ -252,7 +271,9 @@ class Umano {
       const stabile = durata - ms > 60000 && amb.economico && this.cosciente && n.salute > 35 &&
         Math.min(n.calore, 100 - n.calore, n.sete, n.fame, n.energia) > 20 &&
         !this.s.ferite.length && f.affanno < 10 && this.s.febbre < 20 &&
-        !amb.intensita && (amb.ariaRespirabile ?? 1) === 1 &&
+        !amb.intensita && (amb.ariaRespirabile ?? 1) === 1 && !amb.ostruzione &&
+        this.s.organi.troncoEncefalico.stimoloRespiratorio < .15 &&
+        this.s.organi.vasi.postura === this._postura(amb) && this.s.organi.vasi.transizione < .05 &&
         ['ferma', 'dorme'].includes(amb.attivita || 'ferma') &&
         this.s.ritmo.dormiva === (amb.attivita === 'dorme') && this.livelloAllerta() < 3;
       const dt = Math.min((durata - ms) / 60000, stabile ? 5 : 1);
@@ -262,6 +283,12 @@ class Umano {
       const dorme = ambiente.attivita === 'dorme';
       ambiente.qualitaSonno = this._sonno(dt, dorme, ambiente);
       this._viviPasso(dt, ambiente);
+      // Dimezzamento convenzionale in sette giorni di vita simulata.
+      for (const nome in this.m.avversioni) {
+        const residuo = this.m.avversioni[nome] * Math.pow(.5, dt / 10080);
+        if (residuo <= .5) delete this.m.avversioni[nome];
+        else this.m.avversioni[nome] = residuo;
+      }
       this.s.vita.minuti += dt;
       this._statoVitale(dt);
       this.sfoltisciPensieri(this.ora, dorme || !this.cosciente);
@@ -280,6 +307,7 @@ class Umano {
       vita.fine = this.ora;
       fisiologia.battito = fisiologia.respiro = 0;
       this.s.organi.cuore.portataLMin = this.s.organi.polmoni.ventilazioneLMin = 0;
+      this.s.organi.polmoni.ventilazioneAlveolare = this.s.organi.polmoni.lavoro = 0;
       this.s.organi.cervello.lucidita = this.s.organi.reni.diuresi = 0;
       this.s.emo = this.s.intenzione = '';
       this.s.emozioni = {};
@@ -301,16 +329,19 @@ class Umano {
     const intensita = dorme || !this.cosciente ? 0 : Number.isFinite(amb.intensita) ? clamp(amb.intensita, 0, 1)
       : cammina ? .38 : amb.attivita === 'lavora' ? .65 : amb.attivita === 'corre' ? .9 : 0;
     const lavora = intensita > 0;
+    this._impegno(minuti, amb, dorme || !this.cosciente);
     this._guarisci(ora);
     this._recuperoTessuti(minuti, intensita, dorme);
     this._adattaSensi(minuti, amb);
+    this._ritornoVenoso(minuti, amb);
     this.prendiLuce(minuti, amb);
     if (this.cosciente) this.notaPrivazione(ora);
     const capacita = this.capacitaFisiche(ora);
     const movimento = cammina || amb.attivita === 'corre' ? capacita.mobilita : capacita.manualita;
     const costo = 1.08 - this.allenamento() * .035 + (1 - movimento) * .5
       + (1 - capacita.resistenza) * .2 + this.indolenzimento(ora) * .025;
-    const sforzo = clamp(intensita * costo, 0, 1);
+    const terreno = this._andatura(minuti, amb, capacita, intensita);
+    const sforzo = clamp(intensita * costo * terreno, 0, 1);
     this._regolaAssi(minuti, sforzo, dorme);
     this._adattamentoLento(minuti, sforzo, cammina || amb.attivita === 'corre');
     this._termoregola(minuti, amb, sforzo, dorme);
@@ -331,10 +362,11 @@ class Umano {
     if (this.cosciente) {
       const fm = this.m.faticaMentale || 0;
       const disagio = (Math.max(0, f.vescica - 80) + Math.max(0, f.intestino - 80)) / 80;
-      this.m.faticaMentale = clamp(fm + (dorme ? -2.2 * qualita : (lavora ? 0 : -.35) + disagio + f.affanno / 150) * k, 0, 10);
+      const riposo = lavora ? 0 : amb.pausa ? 1.15 : .35;
+      this.m.faticaMentale = clamp(fm + (dorme ? -2.2 * qualita : disagio + f.affanno / 150 + .65 * o.cervello.concentrazione - riposo) * k, 0, 10);
       this.m.noia = clamp(this.m.noia + (dorme ? -.4 : amb.compagnia ? -.3 : lavora ? .1 : .5) * k, 0, 10);
       if (s.ritmo.dormiva && !dorme) this.m.risveglio = ora;
-      this.orologio(minuti, dorme);
+      this.orologio(minuti, dorme, qualita);
       this.accumulaTensione(minuti, dorme, amb.attivita);
       if (!dorme) {
         n.compagnia += amb.compagnia ? 2 * k : -1.4 * k;
@@ -346,7 +378,7 @@ class Umano {
     const danno = .25 * carenza(n.fame) + 1.2 * carenza(n.sete) + .35 * carenza(n.energia)
       + 4 * carenza(Math.min(n.calore, 100 - n.calore)) + Math.max(0, s.febbre - 40) / 30;
     const recupero = danno ? 0 : (dorme ? .6 * qualita : lavora ? .05 : .25)
-      * (1 - .5 * o.immunita.infiammazione);
+      * (1 - .5 * o.immunita.infiammazione) * (.7 + .3 * Math.min(1, o.sangue.aminoacidi * 2));
     const soccorso = assistito ? 1.4 * clamp(n.sete / 15, 0, 1) : 0;
     const carenzaOssigeno = Math.max(0, .7 - o.sangue.ossigenazione);
     n.salute += (recupero + soccorso - danno - carenzaOssigeno * 25) * k;
@@ -356,6 +388,72 @@ class Umano {
     this.arrugginisci(ora);
     if (this.cosciente && (n.salute < 25 || s.febbre > 70)) this.sfiora('il corpo che cedeva, la sensazione di poter non farcela', ora, true);
     this.affatica(minuti, lavora, ora);
+  }
+
+  // Pendenza come dislivello / distanza orizzontale. La distanza è quella
+  // percorsa sul terreno, anche quando si torna al punto di partenza.
+  _andatura(dt, amb, capacita, intensita) {
+    const { locomozione: l, vestibolo: v, cervello, occhi, articolazioni, muscoli } = this.s.organi;
+    muscoli.faticaFrenata = (muscoli.faticaFrenata || 0) * Math.exp(-dt/(amb.pausa ? 18 : 40));
+    const tempo = calendario(this.ora), giorno = tempo.giorno;
+    if (giorno !== l.giorno) {
+      l.giorno = giorno;
+      l.passiOggi = l.metriOggi = 0;
+    }
+    const corsa = amb.attivita === 'corre';
+    if ((!corsa && amb.attivita !== 'cammina') || !intensita || !this.cosciente) {
+      l.cadenza = l.passoM = l.velocitaMS = 0;
+      if (v.stabilita < 1) v.stabilita += (1 - v.stabilita) * (1 - Math.exp(-dt / 3));
+      v.compensazione = 0;
+      return 1;
+    }
+    const pendenza = Number.isFinite(amb.pendenza) ? clamp(amb.pendenza, -.5, .5) : 0;
+    const aderenza = Number.isFinite(amb.aderenza) ? clamp(amb.aderenza, 0, 1) : 1;
+    const carico = Number.isFinite(amb.caricoKg) ? clamp(amb.caricoKg, 0, 40) : 0;
+    const luce = amb.occhiChiusi ? 0 : clamp(occhi.luce * (1 + occhi.adattamentoBuio), 0, 1);
+    const discesa = Math.max(0,-pendenza);
+    const incerto = (1 - aderenza) * .55 + Math.abs(pendenza) * .35 + .16 * (1 - luce)
+      + muscoli.faticaFrenata * (.12 + discesa*.4)
+      + .25 * articolazioni.rigidita + .3 * (1 - cervello.lucidita);
+    v.stabilita += (clamp(1 - incerto, 0, 1) - v.stabilita) * (1 - Math.exp(-dt / .4));
+    v.compensazione = (1 - v.stabilita) * cervello.lucidita * capacita.resistenza;
+    const sicurezza = clamp(v.stabilita + .32 * v.compensazione, 0, 1);
+    const ritmo = Math.sqrt(capacita.mobilita) * (.6 + .4 * capacita.resistenza) *
+      Math.min(1, intensita / .2) / (1 + carico * .012 + Math.max(0, pendenza) * 1.8);
+    l.cadenza = (corsa ? 115 + 65 * intensita : 72 + 82 * intensita) * ritmo * (.55 + .45 * sicurezza);
+    l.passoM = (corsa ? .85 + .48 * intensita : .46 + .55 * intensita) *
+      Math.sqrt(capacita.mobilita) * sicurezza * Math.sqrt(aderenza);
+    const previsti = l.cadenza * dt * l.passoM;
+    const limitato = Number.isFinite(amb.metriRestanti);
+    const metri = limitato ? Math.min(previsti,Math.max(0,amb.metriRestanti)) : previsti;
+    const frazioneAttiva = previsti > 0 ? metri/previsti : 1;
+    if (limitato) amb.metriRestanti -= metri;
+    l.cadenza *= frazioneAttiva;
+    const passi = l.cadenza * dt;
+    const interi = Math.floor(passi + l.frazione);
+    l.frazione = passi + l.frazione - interi;
+    l.passi += interi;
+    l.passiOggi += interi;
+    l.velocitaMS = metri / (dt * 60);
+    l.metri += metri;
+    l.metriOggi += metri;
+    if (tempo.h === 0 && tempo.minuti === 0) {
+      // Il minuto appena concluso può appartenere in parte a ieri.
+      const minutiOggi = (this.ora % 60000) / 60000;
+      if (minutiOggi < dt) {
+        l.metriOggi = metri * minutiOggi / dt;
+        l.passiOggi = Math.max(0, Math.ceil(l.cadenza * minutiOggi - l.frazione));
+      }
+    }
+    const dislivello = metri * pendenza / Math.sqrt(1 + pendenza * pendenza);
+    l.salitaM += Math.max(0, dislivello);
+    l.discesaM += Math.max(0, -dislivello);
+    if (dislivello < 0) {
+      const caricoFrenata = -dislivello * (1+carico/70) * (corsa ? 1.4 : 1);
+      muscoli.faticaFrenata += (1-muscoli.faticaFrenata) * (1-Math.exp(-caricoFrenata/180));
+    }
+    return frazioneAttiva * (1 + .02 * carico + .35 * v.compensazione + Math.max(0, pendenza) * 2.2
+      + Math.max(0,discesa-.1)*1.2);
   }
 
   // Risposta aggregata alle lesioni. Una volta chiusa la ferita, il gonfiore
@@ -378,6 +476,44 @@ class Umano {
     a.rigidita += (rigidita - a.rigidita) * (1 - Math.exp(-dt / (intensita > .05 ? 5 : 60)));
   }
 
+  // Indici relativi. La tenuta della presa e la messa a fuoco recuperano
+  // anche cambiando compito, senza dover aspettare il sonno.
+  _impegno(dt, amb, riposo) {
+    const { occhi, muscoli, cervello } = this.s.organi;
+    const carico = v => riposo || !Number.isFinite(v) ? 0 : clamp(v, 0, 1);
+    const presa = carico(amb.presa), vicino = carico(amb.vicino);
+    const luce = Number.isFinite(amb.luce) ? clamp(amb.luce, 0, 1) : occhi.luce;
+    const avvicina = (v, obiettivo, tau) => obiettivo + (v - obiettivo) * Math.exp(-dt / tau);
+    muscoli.faticaPresa = avvicina(muscoli.faticaPresa, presa, presa ? 32 : 12);
+    occhi.faticaVicino = avvicina(occhi.faticaVicino, Math.min(1, vicino * (1.3 - .6 * luce)), vicino ? 45 : 10);
+    const udito = this.s.organi.udito;
+    const residuo = udito.sforzoAscolto || 0;
+    const tau = riposo || (amb.pausa && !(amb.rumore > .25)) ? 2 : 6;
+    udito.sforzoAscolto = residuo * Math.exp(-dt/tau);
+    // Media sull'intervallo anche quando vengono raggruppati più minuti.
+    const ascolto = (residuo - udito.sforzoAscolto) * tau / dt;
+    const rumore = Math.max(0, carico(amb.rumore) - .25) * this.s.temperamento.sensibilita;
+    const distrazione = 1 - (1-rumore) * (1-.55*ascolto);
+    const richiesta = carico(amb.concentrazione);
+    const fatica = clamp((this.m.faticaMentale - 4) / 6, 0, 1);
+    const sonnolenza = clamp((cervello.pressioneSonno - .55) * 1.6 + this.s.ritmo.debito / 20, 0, 1);
+    const tenuta = 1 - richiesta * (.3 * fatica + .45 * sonnolenza);
+    cervello.continuita = avvicina(cervello.continuita, tenuta, richiesta ? 18 : 6);
+    if (richiesta) {
+      const rischio = Math.max(0, sonnolenza + .45 * fatica + .35 * distrazione - .45);
+      cervello.accumuloCali += dt * richiesta * rischio / 6;
+      if (cervello.accumuloCali >= 1) {
+        const cali = Math.floor(cervello.accumuloCali);
+        cervello.accumuloCali -= cali;
+        cervello.cali += cali;
+        cervello.ultimoCalo = this.ora;
+        cervello.concentrazione *= .3;
+      }
+    } else cervello.accumuloCali *= Math.exp(-dt / (riposo ? 5 : 20));
+    const attenzione = richiesta * (1 - distrazione) * cervello.continuita;
+    cervello.concentrazione = avvicina(cervello.concentrazione, attenzione, attenzione ? 3 : 1);
+  }
+
   _adattaSensi(dt, amb) {
     const { occhi, udito, naso, lingua } = this.s.organi;
     const h = calendario(this.ora).h;
@@ -390,7 +526,26 @@ class Umano {
     udito.affaticamento += (carico - udito.affaticamento)
       * (1 - Math.exp(-dt / (carico > udito.affaticamento ? 25 : 45)));
     naso.congestione = Number.isFinite(amb.congestione) ? clamp(amb.congestione, 0, 1) : 0;
-    lingua.secchezza = clamp((35 - this.s.corpo.sete) / 35, 0, 1);
+    const { bocca, laringe, sistemaAutonomo: a } = this.s.organi;
+    const idratazione = clamp(this.s.corpo.sete / 35, 0, 1);
+    const riposo = amb.attivita === 'dorme';
+    let anticipazione = 0;
+    if (!riposo && this.cosciente && amb.stimoli?.length) {
+      for (const x of amb.stimoli) {
+        if (x?.senso !== 'olfatto' || typeof x.alimento !== 'string' || !x.alimento) continue;
+        const forza = this.rileva([x], amb)[0]?.forza || 0;
+        const appetibilita = clamp(1 + .5 * this.attrattivaCibo(x.alimento), 0, 1.5);
+        anticipazione = Math.max(anticipazione, forza * appetibilita);
+      }
+    }
+    bocca.anticipazione = anticipazione;
+    const flusso = (.55 + .5 * a.parasimpatico - .25 * a.simpatico + .25 * anticipazione) * idratazione;
+    bocca.secrezione += ((riposo ? .5 : 1) * flusso - bocca.secrezione) * (1 - Math.exp(-dt / 3));
+    const evaporazione = .2 * naso.congestione + .003 * this.s.fisiologia.affanno;
+    bocca.saliva += (Math.max(0, bocca.secrezione - evaporazione) - bocca.saliva) * (1 - Math.exp(-dt / 5));
+    lingua.secchezza = clamp(1 - bocca.saliva / .7, 0, 1);
+    bocca.faticaMandibola *= Math.exp(-dt / 18);
+    laringe.fatica *= Math.exp(-dt / (riposo ? 10 : 25));
     // Ogni odore ha la propria assuefazione. Lasciando il luogo la sensibilità ritorna.
     if (naso.odori.length || amb.stimoli?.length) {
       const odori = Array.isArray(amb.stimoli) ? amb.stimoli.filter(x =>
@@ -429,6 +584,7 @@ class Umano {
         case 'vista':
           if (ambiente.occhiChiusi || x.nascosto) continue;
           fattore = vista / (1 + distanza * .1);
+          if (x.dettaglio) fattore *= 1 - .55 * occhi.faticaVicino;
           break;
         case 'udito':
           fattore = ascolto * (x.ovattato ? .35 : 1) / (1 + distanza * .18);
@@ -456,8 +612,50 @@ class Umano {
       .slice(0, this.campoAttenzione(ambiente.ora ?? this.ora));
   }
 
+  // Confronta solo segnali già udibili. Il testo resta fuori dalla selezione.
+  selezionaVoce(voci, ora = this.ora) {
+    const o = this.s.organi, udito = o.udito;
+    const recente = ora >= udito.ultimoAscolto && ora - udito.ultimoAscolto < 3*60000;
+    let prima = 0, seconda = 0, scelta;
+    for (const v of voci) {
+      const continuita = recente && v.da === udito.interlocutore ? 1.35 : 1;
+      const peso = v.forza * continuita;
+      if (peso > prima) {
+        seconda = prima;
+        prima = peso;
+        scelta = v.da;
+      } else seconda = Math.max(seconda,peso);
+    }
+    const margine = .12 + .25 * udito.affaticamento + .2 * (1-o.cervello.lucidita)
+      + .15 * (udito.sforzoAscolto || 0);
+    const distinta = prima > seconda * (1+margine);
+    if (seconda > 0) {
+      const difficolta = seconda/prima * Math.min(1,.4 + .12*voci.length);
+      const costo = difficolta * (distinta ? .3 : .5);
+      udito.sforzoAscolto = 1 - (1-(udito.sforzoAscolto || 0)) * (1-costo);
+    }
+    udito.ultimoIncrocio = { ora, numero:voci.length, distinta };
+    return distinta ? scelta : undefined;
+  }
+
   percepisci(stimoli, ambiente = {}) {
     return this.rileva(stimoli, ambiente).map(x => x.testo);
+  }
+
+  // Valuta se un segnale esterno è sufficiente a interrompere ciò che si
+  // sta facendo. Nel sonno prima del risveglio non c'è accesso alla scena.
+  avvertiPericolo(ambiente) {
+    if (!this.cosciente || !Array.isArray(ambiente.stimoli)) return;
+    const dorme = ambiente.attivita === 'dorme';
+    const stimoli = ambiente.stimoli.filter(x => x?.pericolo === true &&
+      (!dorme || x.senso === 'udito' || x.senso === 'tatto'));
+    if (!stimoli.length) return;
+    const allarme = this.rileva(stimoli, dorme ? { ...ambiente, attivita: 'ferma' } : ambiente)[0];
+    if (!allarme || !dorme) return allarme;
+    const fase = this.s.sonno.fase;
+    const soglia = (fase === 'profondo' ? .74 : fase === 'REM' ? .59 : .48)
+      + Math.min(.12, this.s.ritmo.debito * .01) - this.livelloAllerta() * .012;
+    return allarme.forza >= soglia ? allarme : undefined;
   }
 
   // Un solo campione per senso per persona. Anche con centinaia di abitanti
@@ -488,15 +686,29 @@ class Umano {
 
   // Segnali relativi 0..1. Il cortisolo frena lo stimolo a monte.
   _regolaAssi(dt, sforzo, dorme) {
-    const { ipotalamo: h, ipofisi: p, surreni, sistemaAutonomo: a } = this.s.organi;
+    const { ipotalamo: h, ipofisi: p, surreni, sistemaAutonomo: a, tessutoAdiposo, sangue, fegato } = this.s.organi;
     const c = this.chim(), n = this.s.corpo;
     const verso = (v, bersaglio, tau) => v + (clamp(bersaglio, 0, 1) - v) * (1 - Math.exp(-dt / tau));
     const stress = this.livelloAllerta() / 12 + this.dolorePercepito() / 18 + this.m.tensione / 20;
     h.crh = verso(h.crh, .3 + stress + .3 * sforzo - (c.cortisolo - 35) / 100, 8);
     p.acth = verso(p.acth, h.crh, 12);
     surreni.stimolo = verso(surreni.stimolo, p.acth, 18);
-    h.sete = verso(h.sete, (55 - n.sete) / 50 + this.s.fisiologia.sudore / 400, 6);
-    p.adh = verso(p.adh, .15 + .85 * h.sete, 10);
+    h.sete = verso(h.sete, (55 - n.sete) / 50 + this.s.fisiologia.sudore / 400 + .45 * this.s.organi.sangue.caricoSalino, 6);
+    tessutoAdiposo.leptina = verso(tessutoAdiposo.leptina, tessutoAdiposo.riserva / 800, 720);
+    const scorte = Math.min(1, (sangue.nutrienti + fegato.glicogeno) / 38);
+    h.deficit = verso(h.deficit, 1 - scorte + .6 * (.5 - tessutoAdiposo.leptina), 35);
+    const { reni, vasi } = this.s.organi;
+    const pressione = clamp(vasi.pressioneRelativa, 0, 1.3);
+    const volume = .65 + .35 * clamp(n.sete / 35, 0, 1);
+    reni.perfusione = verso(reni.perfusione, pressione * volume * (1 - .25 * sforzo), 3);
+    const insufficienza = 1 - reni.perfusione;
+    reni.renina = verso(reni.renina, .1 + 1.8 * insufficienza + .18 * a.simpatico
+      - .22 * reni.angiotensina - .12 * sangue.caricoSalino, 9);
+    reni.angiotensina = verso(reni.angiotensina, reni.renina, 5);
+    surreni.aldosterone = verso(surreni.aldosterone, .06 + .9 * reni.angiotensina, 40);
+    reni.filtrazione = verso(reni.filtrazione, reni.perfusione *
+      (1 + .3 * reni.angiotensina), 4);
+    p.adh = verso(p.adh, .15 + .85 * h.sete + .25 * insufficienza, 10);
     a.simpatico = verso(a.simpatico, .15 + stress + .6 * sforzo + (c.adrenalina - 12) / 140, 2);
     a.parasimpatico = verso(a.parasimpatico, (dorme ? 1 : .65) - .65 * a.simpatico, 6);
   }
@@ -525,21 +737,59 @@ class Umano {
     s.febbre += (febbre - s.febbre) * (1 - Math.exp(-minuti / (febbre ? 35 : 360)));
     const piove = !amb.riparato && (amb.pioggia || amb.neve);
     const aria = Number.isFinite(amb.temperatura) ? amb.temperatura : 12;
-    const asciuga = amb.fuocoVicino ? 28 : amb.riparato ? 8 : 4;
+    const umidita = Number.isFinite(amb.umidita) ? clamp(amb.umidita,0,1) : .45;
+    const vento = !amb.riparato && Number.isFinite(amb.vento) ? clamp(amb.vento,0,1) : 0;
+    const asciuga = (amb.fuocoVicino ? 28 : amb.riparato ? 8 : 4) * (1.45 - umidita + vento);
     s.bagnato = clamp(s.bagnato + (piove ? (amb.pioggia ? 18 : 8) : -asciuga) * minuti / 30);
-    const percepita = aria + (amb.riparato ? 3 : amb.sole ? 4 : 0) + (amb.fuocoVicino ? 11 : 0)
-      - (piove ? 3 : 0) - s.bagnato / 9;
+    if (amb.riparato && this.cosciente && !dorme && Number.isFinite(amb.asciugatura))
+      s.bagnato = Math.max(0, s.bagnato - minuti * 5 * clamp(amb.asciugatura, 0, 1));
+    const pelle = s.organi.pelle;
+    pelle.esposizioneSolare = amb.sole && !amb.riparato && !amb.allOmbra ? 1 : 0;
+    const percepita = aria + (amb.riparato ? 3 : 4 * pelle.esposizioneSolare) + (amb.fuocoVicino ? 11 : 0)
+      - (piove ? 3 : 0) - s.bagnato / 9 - vento * (2 + s.bagnato / 25);
     const carico = 55 + (percepita - 18) * 2.8 + sforzo * 17 - (dorme ? 3 : 0);
     const sudore = clamp((carico - 67) * 3 + sforzo * 35) * clamp(n.sete / 25, .1, 1);
     const brividi = clamp((40 - n.calore) * 5) * clamp(n.energia / 20, .1, 1);
     f.sudore += (sudore - f.sudore) * (1 - Math.exp(-minuti / 6));
     f.brividi += (brividi - f.brividi) * (1 - Math.exp(-minuti / 4));
-    const pelle = s.organi.pelle;
+    // Parte del sudore può restare sulla pelle prima di evaporare.
+    const disponibile = pelle.sudoreResiduo + f.sudore * minuti;
+    const capacita = 115 * (1 - .9 * umidita) * (1 + vento);
+    pelle.evaporazione = Math.min(disponibile / minuti, capacita);
+    pelle.sudoreResiduo = clamp(disponibile - pelle.evaporazione * minuti, 0, 100);
     pelle.dispersione = clamp((n.calore - 55) / 30, 0, 1);
     pelle.isolamento = clamp((50 - n.calore) / 35, 0, 1);
-    const equilibrio = clamp(carico - f.sudore * .14 + f.brividi * .12
+    const equilibrio = clamp(carico - pelle.evaporazione * .14 + f.brividi * .12
       + 4 * pelle.isolamento - 4 * pelle.dispersione + 8 * (s.organi.tiroide.attivita - .5));
     n.calore += (equilibrio - n.calore) * (1 - Math.exp(-minuti / 52));
+  }
+
+  _postura(amb) {
+    if (!this.cosciente || amb.attivita === 'dorme') return 'sdraiato';
+    if (amb.attivita === 'cammina' || amb.attivita === 'corre') return 'in piedi';
+    if (amb.postura === 'sdraiato' || amb.postura === 'in piedi' || amb.postura === 'seduto') return amb.postura;
+    return amb.attivita === 'lavora' ? 'in piedi' : 'seduto';
+  }
+  // Indici relativi, con un transitorio distinto dal ristagno a postura costante.
+  _ritornoVenoso(dt, amb) {
+    const { vasi: v, pelle } = this.s.organi;
+    const postura = this._postura(amb);
+    const altezza = p => p === 'in piedi' ? 1 : p === 'seduto' ? .4 : 0;
+    const salto = altezza(postura) - altezza(v.postura);
+    if (salto < 0) v.transizione = 0;
+    else v.transizione = Math.min(1, v.transizione + salto);
+    v.postura = postura;
+    const pompa = amb.attivita === 'corre' ? .85 : amb.attivita === 'cammina' ? .7 : 0;
+    const deficit = clamp((40 - this.s.corpo.sete) / 40, 0, 1);
+    const stasi = altezza(postura) * (.2 + .12 * pelle.dispersione) * (1 - pompa);
+    v.stasi += (stasi - v.stasi) * (1 - Math.exp(-dt / (pompa || !stasi ? .7 : 3)));
+    const caduta = v.transizione * (.15 + .22 * deficit + .08 * pelle.dispersione);
+    const stimolo = clamp(caduta + v.stasi + .5 * (1 - v.pressioneRelativa), 0, 1);
+    v.riflesso += (stimolo - v.riflesso) * (1 - Math.exp(-dt / 1.2));
+    v.ritorno = clamp(1 - v.stasi - caduta + .65 * v.riflesso, .35, 1.05);
+    const sintomo = clamp((.86 - v.ritorno + .18 * deficit * altezza(postura)) * 3, 0, 1);
+    v.capogiro = Math.max(sintomo, v.capogiro * Math.exp(-dt / 1.5));
+    v.transizione *= Math.exp(-dt / .8);
   }
 
   _circolazione(dt, sforzo, amb) {
@@ -548,21 +798,35 @@ class Umano {
     const avvicina = (v, obiettivo, tempo) => v + (obiettivo - v) * (1 - Math.exp(-dt / tempo));
     // Domanda e trasporto sono rapporti rispetto al riposo. Il collo di
     // bottiglia può essere ventilatorio oppure circolatorio.
-    muscoli.richiesta = 1 + 3.5 * sforzo + f.brividi / 120 + this.s.febbre / 200;
+    muscoli.richiesta = 1 + 3.5 * sforzo + f.brividi / 120 + this.s.febbre / 200 + .25 * polmoni.lavoro;
     const idratazione = .65 + .35 * clamp(n.sete / 30, 0, 1);
-    cuore.gittataMl = avvicina(cuore.gittataMl, (70 + 42 * sforzo + this.allenamento()) * idratazione, 2);
+    cuore.gittataMl = avvicina(cuore.gittataMl, (70 + 42 * sforzo + this.allenamento()) * idratazione * this.s.organi.vasi.ritorno, 2);
     cuore.portataLMin = f.battito * cuore.gittataMl / 1000;
     const vasi = this.s.organi.vasi;
     const compenso = clamp(1 - vasi.pressioneRelativa, -.5, .5);
-    const tono = .5 + .35 * compenso + .2 * pelle.isolamento - .2 * pelle.dispersione - .35 * sforzo;
+    const tono = .5 + .35 * compenso + .18 * vasi.riflesso + .2 * pelle.isolamento - .2 * pelle.dispersione - .35 * sforzo
+      + .16 * (this.s.organi.reni.angiotensina - .1);
     vasi.tono = avvicina(vasi.tono, clamp(tono, 0, 1), 2);
     vasi.pressioneRelativa = avvicina(vasi.pressioneRelativa,
       (cuore.portataLMin / 5) * (.5 + vasi.tono) / (1 + sforzo * 1.5), 1.5);
-    polmoni.volumeCorrenteMl = avvicina(polmoni.volumeCorrenteMl, 500 + 1050 * sforzo + 300 * muscoli.debitoOssigeno, 1.5);
+    const stimolo = this.s.organi.troncoEncefalico.stimoloRespiratorio;
+    const ostacolo = Number.isFinite(amb.ostruzione) ? clamp(amb.ostruzione, 0, 1) : 0;
+    polmoni.resistenza = avvicina(polmoni.resistenza, ostacolo, ostacolo > polmoni.resistenza ? .5 : 2);
+    const espansione = 500 + 1050 * sforzo + 300 * muscoli.debitoOssigeno + 220 * stimolo;
+    polmoni.volumeCorrenteMl = avvicina(polmoni.volumeCorrenteMl, espansione * (1 - .9 * polmoni.resistenza), 1.5);
     polmoni.ventilazioneLMin = f.respiro * polmoni.volumeCorrenteMl / 1000;
+    polmoni.ventilazioneAlveolare = f.respiro * Math.max(0, polmoni.volumeCorrenteMl - polmoni.spazioMortoMl) / 1000;
+    polmoni.lavoro = clamp(polmoni.resistenza * (.5 + stimolo) + .1 * sforzo, 0, 1);
+    // Rapporti rispetto al riposo. La CO2 prodotta varia con il lavoro,
+    // mentre la sua eliminazione dipende dall'aria che raggiunge gli alveoli.
+    const produzione = (amb.attivita === 'dorme' ? 4.2 : 4.9) * muscoli.richiesta;
+    const rapporto = produzione / Math.max(1, polmoni.ventilazioneAlveolare);
+    sangue.co2Relativa = avvicina(sangue.co2Relativa, clamp(rapporto, .45, 3), 3);
     const aria = Number.isFinite(amb.ariaRespirabile) ? clamp(amb.ariaRespirabile, 0, 1) : 1;
-    polmoni.scambio = aria * clamp(polmoni.ventilazioneLMin / (5 * muscoli.richiesta), 0, 1);
+    polmoni.scambio = aria * clamp(polmoni.ventilazioneAlveolare / (3.5 * muscoli.richiesta), 0, 1);
     sangue.ossigenazione = avvicina(sangue.ossigenazione, polmoni.scambio, 1.5);
+    const richiesta = Math.max(0, sangue.co2Relativa - 1) + 1.5 * Math.max(0, .94 - sangue.ossigenazione);
+    this.s.organi.troncoEncefalico.stimoloRespiratorio = avvicina(stimolo, Math.min(1, richiesta), 1);
     const trasporto = cuore.portataLMin / 4.2 * sangue.ossigenazione;
     sangue.disponibilita = clamp((trasporto - .15 * pelle.dispersione) / muscoli.richiesta, 0, 1);
     muscoli.debitoOssigeno = avvicina(muscoli.debitoOssigeno, 1 - sangue.disponibilita, sforzo ? 3 : 6);
@@ -570,19 +834,47 @@ class Umano {
     cervello.lucidita = clamp(Math.min(trasporto / .75, sangue.ossigenazione)
       * (.65 + .35 * clamp(sangue.nutrienti / 8, 0, 1)), 0, 1);
   }
+  pronuncia(testo, volume = .7) {
+    if (!this.cosciente || typeof testo !== 'string' || !testo.trim()) return null;
+    const { polmoni, sangue } = this.s.organi;
+    const fiato = clamp((1 - this.s.fisiologia.affanno / 115) * sangue.ossigenazione *
+      (1 - .5 * polmoni.resistenza), 0, 1);
+    if (fiato < .08) return null;
+    const frase = testo.trim().slice(0, 220);
+    const { bocca, lingua, laringe } = this.s.organi;
+    const voce = (1 - .5 * laringe.fatica) * (1 - .22 * lingua.secchezza);
+    const limite = Math.max(4, Math.floor(260 * fiato * voce));
+    const interrotta = frase.length > limite;
+    let parole = frase;
+    if (interrotta) {
+      const spazio = frase.lastIndexOf(' ', limite);
+      parole = frase.slice(0, spazio > 0 ? spazio : limite) + '…';
+    }
+    const richiesta = clamp(Number.isFinite(volume) ? volume : .7, 0, 1);
+    const secondi = parole.length / (14 * (1 - .25 * bocca.faticaMandibola));
+    if (richiesta > 0) {
+      laringe.fonazioneSecondi += secondi;
+      laringe.fatica = clamp(laringe.fatica + secondi * richiesta ** 2 * (1 + lingua.secchezza) / 240, 0, 1);
+      bocca.saliva = Math.max(0, bocca.saliva - secondi * .003);
+    }
+    return { testo: parole, senso: 'udito', interrotta,
+      intensita: richiesta * Math.min(1, fiato * 1.5) * voce };
+  }
+
   _respira(minuti, sforzo, dorme) {
     const s = this.s, f = s.fisiologia;
     const allarme = Math.max(0, this.chim().adrenalina - 12) / 100;
     const stress = allarme + s.febbre / 250 + Math.max(0, s.corpo.calore - 75) / 70
       + s.organi.muscoli.debitoOssigeno;
-    const carico = clamp(100 * sforzo + 45 * stress);
+    const stimolo = s.organi.troncoEncefalico.stimoloRespiratorio;
+    const carico = clamp(100 * sforzo + 45 * stress + 35 * stimolo + 20 * s.organi.polmoni.lavoro);
     const recupero = 6 - this.allenamento() * .3;
     f.affanno += (carico - f.affanno) * (1 - Math.exp(-minuti / (carico > f.affanno ? 2 : recupero)));
     const a = s.organi.sistemaAutonomo;
     const battito = (dorme ? 61 : 73) - this.allenamento() + f.affanno * .95 + 22 * stress
       + 12 * (a.simpatico - .2) - 8 * (a.parasimpatico - .5)
-      + 16 * clamp(1 - s.organi.vasi.pressioneRelativa, -.4, .4);
-    const respiro = (dorme ? 12 : 14) + f.affanno * .23 + 4 * stress;
+      + 16 * clamp(1 - s.organi.vasi.pressioneRelativa, -.4, .4) + 22 * s.organi.vasi.riflesso;
+    const respiro = (dorme ? 12 : 14) + f.affanno * .23 + 4 * stress + 8 * stimolo;
     f.battito += (battito - f.battito) * (1 - Math.exp(-minuti / 1.5));
     f.respiro += (respiro - f.respiro) * (1 - Math.exp(-minuti));
   }
@@ -616,11 +908,39 @@ class Umano {
     }
     return percepiti;
   }
-  mangia(quanto, cibo = '', profilo = {}) {
+  stimaPasto(q, cibo, profilo = {}) {
+    const { bocca, lingua } = this.s.organi;
+    const durezza = Number.isFinite(profilo.durezza) ? clamp(profilo.durezza, 0, 1) : .45;
+    const difficolta = durezza * (.35 * bocca.faticaMandibola + .25 * lingua.secchezza);
+    const bocconi = Math.ceil(q / ((6 - 2 * durezza) * (1 - difficolta)));
+    const cicli = Math.round(bocconi * (3 + 15 * durezza) * (1 + .4 * lingua.secchezza));
+    const secondi = cicli * (.7 + .45 * bocca.faticaMandibola) + bocconi * (2 + lingua.secchezza);
+    return { cibo: str(cibo,60), quantita:q, bocconi, cicli, secondi, durezza, ora:this.ora };
+  }
+  mangia(quanto, cibo = '', profilo = {}, tranche = null) {
     if (!this.vivo || !Number.isFinite(+quanto) || quanto <= 0) return;
     const f = this.s.fisiologia, n = this.s.corpo, q = Math.min(+quanto, 100 - f.stomaco);
     if (q <= 0) return;
     this._sollievo(this.ora);
+    // Frazioni del volume ingerito. La parte restante segue la via rapida.
+    // La salinità è distinta dal sapore riportato dal personaggio.
+    const stomaco = this.s.organi.stomaco, parti = profilo.composizione || {};
+    if (this.cosciente) {
+      const { bocca, lingua } = this.s.organi;
+      const lavoro = tranche || this.stimaPasto(q,cibo,profilo);
+      const { durezza, bocconi, cicli } = lavoro;
+      if (!tranche) bocca.ultimoPasto = lavoro;
+      bocca.masticazioni += cicli;
+      bocca.deglutizioni += bocconi;
+      bocca.faticaMandibola = clamp(bocca.faticaMandibola + cicli * durezza / 550, 0, 1);
+      bocca.saliva = clamp(bocca.saliva + cicli * .002 * bocca.secrezione, 0, 1);
+      lingua.secchezza = clamp(1 - bocca.saliva / .7, 0, 1);
+    }
+    const frazione = k => Number.isFinite(parti[k]) ? clamp(parti[k], 0, 1) : 0;
+    const componenti = ['grassi', 'proteine', 'fibre', 'acqua'];
+    const scala = q / Math.max(1, componenti.reduce((somma, k) => somma + frazione(k), 0));
+    for (const k of componenti) stomaco[k] += scala * frazione(k);
+    stomaco.sale += q * frazione('sale');
     f.stomaco += q;
     n.fame = clamp(n.fame + .4 * q);
     if (cibo && this.cosciente) {
@@ -634,21 +954,63 @@ class Umano {
     const f = this.s.fisiologia, n = this.s.corpo, q = Math.min(+quanto, 100 - f.acqua);
     if (q <= 0) return;
     this._sollievo(this.ora);
+    if (this.cosciente) {
+      const { bocca, lingua } = this.s.organi;
+      bocca.deglutizioni += Math.ceil(q / 8);
+      bocca.saliva = Math.min(1, bocca.saliva + q / 20);
+      lingua.secchezza = clamp(1 - bocca.saliva / .7, 0, 1);
+    }
     this.assaggia(bevanda, profilo);
     f.acqua += q;
     n.sete = clamp(n.sete + .55 * q);
     this._sollievo(this.ora);
   }
+  // Il contenuto totale conserva la compatibilità con i pasti senza profilo.
+  // Grassi e proteine sono sottoinsiemi dei totali, mai quantità aggiuntive.
+  _assorbi(dt, bolo) {
+    const f = this.s.fisiologia;
+    const { stomaco: s, tenue: t, pancreas, colecisti, sangue, linfa, reni } = this.s.organi;
+    const quota = f.stomaco > 0 ? bolo / f.stomaco : 0;
+    const grassi = s.grassi * quota, proteine = s.proteine * quota;
+    const fibre = s.fibre * quota, acqua = s.acqua * quota, sale = s.sale * quota;
+    s.grassi -= grassi; s.proteine -= proteine; s.fibre -= fibre; s.acqua -= acqua; s.sale -= sale;
+    f.transito = clamp(f.transito + fibre);
+    f.acqua += acqua;
+    const carico = clamp(sangue.caricoSalino + sale / 35, 0, 1);
+    const eliminazione = reni.filtrazione * (1 - .75 * this.s.organi.surreni.aldosterone);
+    reni.escrezioneSale = carico * (1 - Math.exp(-dt * eliminazione * (.5 + reni.diuresi) / 120)) / dt;
+    sangue.caricoSalino = carico - reni.escrezioneSale * dt;
+    t.contenuto += Math.max(0, bolo - fibre - acqua);
+    t.grassi += grassi;
+    t.proteine += proteine;
+    const frazione = tau => 1 - Math.exp(-dt / tau);
+    t.cck += (clamp((t.grassi + .7 * t.proteine) / 6, 0, 1) - t.cck) * frazione(8);
+    pancreas.enzimi += (.2 + .8 * t.cck - pancreas.enzimi) * frazione(10);
+    const bile = Math.min(colecisti.riserva, t.cck * dt / 75);
+    colecisti.flusso = bile / dt;
+    colecisti.riserva = Math.min(1, colecisti.riserva - bile + dt / 240);
+    const rapidi = Math.max(0, t.contenuto - t.grassi - t.proteine) * frazione(22);
+    const lipidi = t.grassi * frazione(55 / (.25 + pancreas.enzimi * (.3 + 50 * colecisti.flusso)));
+    const ammino = t.proteine * frazione(34 / (.4 + .8 * pancreas.enzimi));
+    t.grassi -= lipidi;
+    t.proteine -= ammino;
+    t.contenuto = Math.max(t.grassi + t.proteine, t.contenuto - rapidi - ammino - lipidi);
+    t.assorbimento = (rapidi + ammino + lipidi) / dt;
+    linfa.lipidi += lipidi;
+    const trasporto = linfa.lipidi * frazione(38);
+    linfa.lipidi -= trasporto;
+    sangue.aminoacidi = clamp(sangue.aminoacidi * Math.exp(-dt / 720) + ammino / 12, 0, 1);
+    const digiuno = clamp(1 - this.s.corpo.fame / 80 - f.stomaco / 40 - .4 * t.cck, 0, 1);
+    s.grelina += (digiuno - s.grelina) * frazione(digiuno > s.grelina ? 55 : 10);
+    return rapidi + ammino + trasporto;
+  }
   _digerisci(minuti, sforzo, aRiposo) {
     const f = this.s.fisiologia, n = this.s.corpo;
-    const { stomaco, tenue, colon, pancreas, fegato, sangue, reni } = this.s.organi;
+    const { stomaco, tenue, colon, pancreas, fegato, sangue, reni, tessutoAdiposo: grasso } = this.s.organi;
     const motilita = .75 + .5 * this.s.organi.sistemaAutonomo.parasimpatico;
-    const bolo = f.stomaco * (1 - Math.exp(-minuti * motilita / (55 + 40 * sforzo)));
+    const bolo = f.stomaco * (1 - Math.exp(-minuti * motilita / (55 + 40 * sforzo + 30 * tenue.cck)));
     stomaco.svuotamento = bolo / minuti;
-    tenue.contenuto += bolo;
-    const cibo = tenue.contenuto * (1 - Math.exp(-minuti / 22));
-    tenue.contenuto -= cibo;
-    tenue.assorbimento = cibo / minuti;
+    const cibo = this._assorbi(minuti, bolo);
     sangue.nutrienti += cibo;
     pancreas.insulina = clamp((sangue.nutrienti - 20) / 12, 0, 1);
     pancreas.glucagone = clamp((18 - sangue.nutrienti) / 10, 0, 1);
@@ -657,7 +1019,15 @@ class Umano {
     fegato.glicogeno += deposito - rilascio;
     const metabolismo = (aRiposo ? 1.4 : 2) * (.8 + .4 * this.s.organi.tiroide.attivita);
     const consumo = minuti * (metabolismo + 1.8 * sforzo + f.brividi / 70) / 30;
-    sangue.nutrienti = clamp(sangue.nutrienti + rilascio - deposito - consumo, 0, 100);
+    const disponibili = sangue.nutrienti + rilascio - deposito;
+    // La riserva lenta può coprire solo una parte del consumo e si
+    // ricostituisce con il surplus quando il fegato è quasi pieno.
+    const risparmio = Math.min(grasso.riserva, consumo * .7 * pancreas.glucagone);
+    const surplus = Math.min(800 - grasso.riserva, Math.max(0, disponibili - consumo - 30),
+      Math.max(0, fegato.glicogeno - 65) * minuti * .015);
+    grasso.mobilizzazione = risparmio / minuti;
+    grasso.riserva += surplus - risparmio;
+    sangue.nutrienti = clamp(disponibili - consumo + risparmio - surplus, 0, 100);
     const acqua = f.acqua * (1 - Math.exp(-minuti / 14));
     const residui = f.transito * (1 - Math.exp(-minuti / 480));
     f.stomaco -= bolo;
@@ -666,12 +1036,19 @@ class Umano {
     f.intestino = clamp(f.intestino + residui);
     colon.residuiInArrivo = residui / minuti;
     reni.concentrazione = clamp(.6 * (1 - n.sete / 100) + .4 * this.s.organi.ipofisi.adh + f.sudore / 300, 0, 1);
-    reni.diuresi = (.06 + .24 * (1 - reni.concentrazione)) * (aRiposo ? .45 : 1)
-      + acqua / minuti * (1 - reni.concentrazione);
+    reni.riassorbimento = clamp(reni.concentrazione + .18 * (this.s.organi.surreni.aldosterone - .15), 0, 1);
+    reni.diuresi = reni.filtrazione * ((.06 + .24 * (1 - reni.riassorbimento)) * (aRiposo ? .45 : 1)
+      + acqua / minuti * (1 - reni.riassorbimento));
     f.vescica = clamp(f.vescica + reni.diuresi * minuti);
     const k = minuti / 30;
-    n.fame = clamp(n.fame + .6 * cibo - consumo);
-    n.sete = clamp(n.sete + .45 * acqua - k * ((aRiposo ? 1.6 : 2.4) + sforzo + f.sudore / 15 + this.s.febbre / 60));
+    // La pienezza del pasto è transitoria. Solo la parte effettivamente
+    // assorbita la sostituisce, così il volume d'acqua non diventa energia.
+    n.fame = clamp(n.fame + cibo - .4 * bolo - consumo);
+    // Vescica e idratazione hanno scale diverse. La quota urinaria è
+    // distinta dalle perdite cutanee e respiratorie.
+    const perditaUrinaria = .16 * reni.diuresi * minuti;
+    n.sete = clamp(n.sete + .45 * acqua - perditaUrinaria
+      - k * ((aRiposo ? 1.2 : 1.45) + sforzo + f.sudore / 15 + this.s.febbre / 60));
   }
   elimina(tipo = 'entrambi') {
     if (!this.vivo) return;
@@ -734,9 +1111,11 @@ class Umano {
     resistenza *= (1 - .45 * muscoli.fatica) * (1 - .5 * muscoli.debitoOssigeno);
     const { articolazioni, linfa } = this.s.organi;
     mobilita *= 1 - .18 * articolazioni.rigidita;
+    mobilita *= 1 - .65 * this.s.organi.vasi.capogiro;
     mobilita *= 1 - .3 * Math.max(0, .7 - this.s.organi.scheletro.riserva);
     resistenza *= 1 - .2 * linfa.gonfiore;
-    return { mobilita: mobilita * (1 - .25 * muscoli.fatica), manualita: manualita * cervello.lucidita, resistenza };
+    return { mobilita: mobilita * (1 - .25 * muscoli.fatica),
+      manualita: manualita * cervello.lucidita * (1 - .38 * muscoli.faticaPresa), resistenza };
   }
   esercita(abilita, quanto = .5, ora = this.ora) {
     const a = this.m.abilita;
@@ -759,12 +1138,22 @@ class Umano {
     if (n.calore > 75) x.push(n.calore > 88 ? 'il caldo lo stordisce, cerca di rinfrescarsi' : 'ha molto caldo');
     if (f.brividi > 35) x.push('i brividi gli rendono difficili i gesti precisi');
     if (f.sudore > 35) x.push('sente il sudore sulla pelle');
+    if (s.organi.pelle.sudoreResiduo > 50) x.push('sente il sudore colare senza riuscire a rinfrescarsi');
     if (f.battito > 105) x.push('sente il cuore martellare');
+    if (s.organi.laringe.fatica > .4) x.push('la voce è stanca e si abbassa');
+    if (s.organi.bocca.faticaMandibola > .4) x.push('sente la mandibola stanca');
+    if (s.organi.lingua.secchezza > .55) x.push('ha la bocca asciutta');
+    if (s.organi.vasi.capogiro > .3) x.push('gli gira la testa e cerca un appoggio');
     if (s.organi.sangue.ossigenazione < .75) x.push('gli manca aria, la testa gira');
     if (s.organi.muscoli.fatica > .5) x.push('sente i muscoli pesanti e fatica a mantenere il ritmo');
+    if (s.organi.vestibolo.stabilita < .55) x.push('sente l’appoggio instabile e accorcia il passo');
+    if (s.organi.muscoli.faticaPresa > .45) x.push('sente le dita stanche e allenta la presa');
+    if (s.organi.occhi.faticaVicino > .5) x.push('fa fatica a distinguere i dettagli da vicino');
     if (s.organi.articolazioni.rigidita > .4) x.push('dopo tanto tempo fermo sente il bisogno di sgranchirsi');
     if (s.organi.linfa.gonfiore > .25) x.push('sente ancora gonfia la zona dove si è fatto male');
     if (s.organi.udito.affaticamento > .5) x.push('dopo tanto rumore fa fatica a distinguere le voci');
+    if (s.organi.udito.sforzoAscolto > .5) x.push('fatica a seguire più persone che parlano insieme');
+    if (s.organi.muscoli.faticaFrenata > .45) x.push('sente le cosce affaticate dalla discesa');
     if (s.organi.cervello.lucidita < .8) x.push('gli costa mettere a fuoco i pensieri');
     if (f.affanno > 30) x.push(f.affanno > 65 ? 'ha il fiatone, deve fermarsi per parlare' : 'respira più in fretta');
     if (f.stomaco > 30) x.push(f.stomaco > 70 ? 'lo stomaco è così pieno da dargli fastidio' : 'sente il peso del pasto');
@@ -963,6 +1352,45 @@ class Umano {
   // Richiama i ricordi legati al luogo, alla situazione (parole in comune) e al tempo.
   // Come nella memoria umana: si ricorda meglio ciò che somiglia all'umore di adesso (memoria congruente con l'umore),
   // e ogni volta che un ricordo affiora si rafforza e prende un po' del colore emotivo del momento (riconsolidamento).
+  _forzaNozione(x, ora) {
+    return x.forza * Math.pow(.5, Math.max(0, ora - x.t) / (x.ore * 36e5));
+  }
+  studia(domanda, risposta, fonte, qualita = .6, ora = this.ora) {
+    if (!this.cosciente || !Number.isFinite(qualita) || qualita <= 0) return false;
+    domanda = str(domanda, 120).trim();
+    risposta = str(risposta, 160).trim();
+    if (!domanda || !risposta) return false;
+    const note = this.m.nozioni;
+    const x = note.find(v => v.domanda === domanda);
+    const q = Math.min(1, qualita);
+    if (x && x.risposta !== risposta && this._forzaNozione(x, ora) > q) {
+      this.annota('Ha dei dubbi su ciò che ha sentito. ' + domanda);
+      return false;
+    }
+    const ripasso = x && x.risposta === risposta;
+    const intervallo = ripasso ? Math.max(0, (ora - x.t) / 36e5) : 0;
+    const forza = ripasso ? this._forzaNozione(x, ora) : 0;
+    const ore = ripasso ? Math.min(720, x.ore * (1 + q * Math.min(1, intervallo / 6))) : 6 + 18 * q;
+    const voce = { domanda, risposta, fonte: str(fonte, 48), forza: forza + (1 - forza) * q, ore, t: ora, daFissare: q };
+    if (x) Object.assign(x, voce);
+    else {
+      if (note.length >= 32) {
+        let debole = 0;
+        for (let i=1; i<note.length; i++)
+          if (this._forzaNozione(note[i], ora) < this._forzaNozione(note[debole], ora)) debole = i;
+        note.splice(debole, 1);
+      }
+      note.push(voce);
+    }
+    return true;
+  }
+  rispondi(domanda, ora = this.ora) {
+    const x = this.m.nozioni.find(v => v.domanda === domanda);
+    if (!x || !this.cosciente) return '';
+    const soglia = .24 + this.m.faticaMentale * .025 + (1 - this.s.organi.cervello.lucidita) * .3
+      + Math.max(0, 5 - this.vigilanza(ora)) * .04;
+    return this._forzaNozione(x, ora) >= soglia ? x.risposta : '';
+  }
   richiama(contesto = '', luogo = '', ora = this.ora, quanti = 9, consolida = true) {
     const attivi = this.pensieriAttivi(ora).map(x => x.txt).join(' ');
     const ctx = new Set(Umano.radiciSensi(contesto + ' ' + attivi)), dom = this.emozioneDominante(), val = this.m.umore ? this.m.umore.valenza : 0;
@@ -2314,15 +2742,32 @@ class Umano {
   // L'avversione si estende alle cose simili e svanisce solo lentamente; con una fame tremenda però si supera.
   // Il mondo chiama mangiato(cibo) a ogni pasto e staMale() quando arriva un malessere.
   mangiato(cibo, ora = this.ora) { cibo = str(cibo, 40).toLowerCase(); if (!cibo) return; const P = this.m.pasti || (this.m.pasti = []); P.push({ cibo, t: ora }); if (P.length > 8) P.shift(); }
+  attrattivaCibo(cibo, ora = this.ora) {
+    const nome = cibo.toLowerCase();
+    const gusto = this.m.gusti?.[nome]?.v || 0;
+    const avversione = this.m.avversioni?.[nome] || 0;
+    const ultimo = this.m.pasti?.at(-1);
+    const intervallo = ora - ultimo?.t;
+    const ripetizione = ultimo?.cibo === nome && intervallo >= 0
+      ? Math.max(0, 1 - intervallo / (3 * 36e5)) : 0;
+    return gusto * .25 - avversione - ripetizione;
+  }
   staMale(ora = this.ora, forza = 6) {
-    const A = this.m.avversioni || (this.m.avversioni = {}), sosp = (this.m.pasti || []).filter(p => ora - p.t < 8 * 36e5);
+    if (!Number.isFinite(forza) || forza <= 0) return;
+    const A = this.m.avversioni || (this.m.avversioni = {}), sosp = (this.m.pasti || []).filter(p => p.t <= ora && ora - p.t < 8 * 36e5);
     if (!sosp.length) return;
     const ultimo = sosp.at(-1).cibo; // il più recente prende quasi tutta la colpa
-    for (const p of sosp) A[p.cibo] = Math.min(10, (A[p.cibo] || 0) + (p.cibo === ultimo ? forza : ora - p.t < 4 * 36e5 ? forza / 6 : 0));
+    const considerati = new Set();
+    for (let i = sosp.length - 1; i >= 0; i--) {
+      const p = sosp[i];
+      if (considerati.has(p.cibo)) continue;
+      considerati.add(p.cibo);
+      A[p.cibo] = Math.min(10, (A[p.cibo] || 0) + (p.cibo === ultimo ? forza : ora - p.t < 4 * 36e5 ? forza / 6 : 0));
+    }
     this.ricorda(`Sono stato male dopo aver mangiato ${ultimo}. Solo a pensarci mi si chiude lo stomaco.`, 7, 'disgusto', this.luogoAttuale || '', ora);
   }
   disgusti(ora = this.ora) {
-    const A = this.m.avversioni || {}; for (const k in A) { A[k] -= .002; if (A[k] <= .5) delete A[k]; } // svanisce in settimane
+    const A = this.m.avversioni || {};
     const forti = Object.entries(A).filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]);
     if (!forti.length) return ['', 0];
     const fame = this.s.corpo.fame < 15;
@@ -2509,6 +2954,37 @@ class Umano {
     const ric = Object.entries(m.motivi || {}).filter(([, v]) => v >= 2).map(([k]) => k).slice(0, 3);
     return `Materiale per i sogni di stanotte: residui della giornata: ${giorno.map(e => e.txt.replace(/[.\s]+$/, '')).join(' / ') || 'pochi'}. Paure profonde: ${pe.paure || '—'}. Desideri: ${pe.desideri || '—'}.${(m.lutti || []).length ? ' Perdite: ' + m.lutti.map(x => x.txt).join(', ') + '.' : ''}${ric.length ? ` Immagini che tornano spesso nei suoi sogni: ${ric.join(', ')}.` : ''} ${stress >= 16 ? 'È molto provato: è probabile un incubo.' : stress <= 4 ? 'È sereno: il sogno può essere dolce o buffo.' : ''}`;
   }
+  _sognoLocale(ciclo) {
+    const m = this.m, s = this.s.sonno;
+    let scena, altra, massimo = -Infinity;
+    const stress = m.tensione + this.livelloAllerta() + this.pesoPreoccupazioni() * .5;
+    for (const e of m.episodi) {
+      const ore = (this.ora - e.t) / 36e5;
+      if (ore < 0 || ore > 24 || e.origine === 'sogno' || /^Ho sognato/.test(e.txt)) continue;
+      const paurosa = /paura|angoscia|tristezza|dolore/.test(e.emo);
+      const punti = e.imp - ore / 8 + (paurosa ? Math.min(3, stress / 3) : 0)
+        - (s.sognoInCorso?.fonte === e.txt ? 3 : 0);
+      if (punti > massimo) {
+        altra = scena || altra;
+        scena = e;
+        massimo = punti;
+      } else if (!altra || e.t > altra.t) altra = e;
+    }
+    if (!scena) return;
+    const luogo = scena.luogo || this.luogoAttuale;
+    const incubo = stress > 10 || (stress > 5 && /paura|angoscia|dolore/.test(scena.emo));
+    const simboli = incubo ? ['un corridoio senza fine','una porta bloccata','una scala che cede']
+      : ['una finestra sul mare','una barca di carta','una scala fra le nuvole'];
+    const simbolo = simboli[(ciclo + scena.imp) % simboli.length];
+    const sfondo = luogo ? 'Mi ritrovo a ' + luogo : 'Sono in un posto che mi sembra familiare';
+    const passaggio = altra?.luogo && altra.luogo !== luogo ? ' Il paesaggio cambia e sono a ' + altra.luogo + '.' : '';
+    const ricordo = scena.txt.slice(0,120).replace(/[.!?]+$/, '');
+    s.sognoInCorso = { fonte: scena.txt, t:this.ora, simbolo,
+      racconto: sfondo + ' e vedo ' + simbolo + '. Riaffiora una scena. «' + ricordo + '».' + passaggio +
+        (incubo ? ' Provo a chiamare ma la voce non esce.' : ' Per un istante riesco a volare.'),
+      emozione: incubo ? 'paura' : /gioia|tenerezza|orgoglio/.test(scena.emo) ? 'serenità' : 'meraviglia',
+      tipo: incubo ? 'incubo' : 'sogno' };
+  }
   sogna(sg, ora = this.ora) {
     const s = this.s, m = this.m, o = typeof sg === 'string' ? { racconto: sg, ricorda: 'tutto' } : sg || {};
     const x = { txt: str(o.racconto || '', 360), tipo: str(o.tipo || 'sogno', 30), simbolo: str(o.simbolo || '', 40).toLowerCase(), emo: str(o.emozione || '', 60), ricorda: str(o.ricorda || 'frammenti', 20), t: ora };
@@ -2516,10 +2992,23 @@ class Umano {
     if (x.simbolo) { const M = m.motivi || (m.motivi = {}); M[x.simbolo] = (M[x.simbolo] || 0) + 1; const k = Object.keys(M); if (k.length > 20) { k.sort((a, b) => M[a] - M[b]); delete M[k[0]]; } if (M[x.simbolo] >= 2 && !/ricorr/.test(x.tipo)) x.tipo += ' (ricorrente)'; }
     const S = m.sogni || (m.sogni = []); S.push(x); if (S.length > 10) S.shift();
     s.sogno = /niente/i.test(x.ricorda) ? '' : /framm/i.test(x.ricorda) ? x.txt.split(/[.!?]/)[0] + '… (il resto è sfumato)' : x.txt;
+    x.txt = s.sogno;
+    if (!x.txt) x.simbolo = '';
     const incubo = /incub/i.test(x.tipo);
     if (incubo) { s.emozioni = Object.assign({}, s.emozioni, { paura: Math.max(s.emozioni.paura || 0, 5) }); if (m.umore) m.umore.valenza = Math.max(-5, m.umore.valenza - 1); }
     else if (/sere|gioi|dolc|pace|tenerez|felic/i.test(x.emo) && m.umore) m.umore.valenza = Math.min(5, m.umore.valenza + .5);
-    if (incubo || /ricorr/.test(x.tipo)) this.ricorda(`Ho sognato ${x.simbolo ? 'di nuovo ' + x.simbolo : 'una cosa'} che non riesco a togliermi dalla testa.`, incubo ? 6 : 4, incubo ? 'paura' : 'inquietudine', '', ora);
+    if (s.sogno && (incubo || /ricorr/.test(x.tipo))) {
+      const prima = m.episodi.at(-1);
+      const motivo = (/ricorr/.test(x.tipo) ? 'di nuovo ' : '') + (x.simbolo || 'qualcosa');
+      this.ricorda('Ho sognato ' + motivo + ' e continuo a pensarci.', incubo ? 6 : 4,
+        incubo ? 'paura' : 'inquietudine', '', ora);
+      if (prima !== m.episodi.at(-1)) m.episodi.at(-1).origine = 'sogno';
+    }
+  }
+  sognoDaRaccontare(ora = this.ora) {
+    const x = this.m.sogni.at(-1);
+    if (!x?.txt || x.raccontato || ora < x.t || ora - x.t > 3 * 36e5) return null;
+    return { frase: x.txt.split(/[.!?…]/)[0].slice(0,130), incubo: /incub/i.test(x.tipo) };
   }
   residuoSogno(ora = this.ora) {
     const x = (this.m.sogni || []).at(-1); if (!x || ora - x.t > 5 * 36e5) return ['', 0];
@@ -2685,6 +3174,28 @@ class Umano {
   // l'abbandono, si agita nelle assenze e al ritorno oscilla tra sollievo e rimprovero; chi è evitante minimizza
   // il bisogno degli altri e, dopo tanta vicinanza, sente il bisogno di spazio.
   stileAttaccamento() { const a = String((this.s.pers && this.s.pers.attaccamento) || '').toLowerCase(); return /ansi/.test(a) ? 'ansioso' : /evit/.test(a) ? 'evitante' : 'sicuro'; }
+  _aggiornaCerchia(x) {
+    const nomi = this.m.cerchia ??= [];
+    const i = nomi.indexOf(x.chi);
+    if (i >= 0) nomi.splice(i, 1);
+    if (x.frattura || x.limite) return;
+    nomi.unshift(x.chi);
+    if (nomi.length > 6) {
+      let debole = 0, minimo = Infinity;
+      for (let j = 0; j < nomi.length; j++) {
+        const relazione = this._relazione(nomi[j]);
+        const valore = !relazione || relazione.frattura || relazione.limite ? -1 :
+          relazione.rapporto.affetto + .5 * relazione.rapporto.fiducia;
+        if (valore <= minimo) { debole = j; minimo = valore; }
+      }
+      nomi.splice(debole, 1);
+    }
+  }
+  condividiTempo(chi, ora = this.ora) {
+    const x = this._relazione(chi, true);
+    if (!x || x.limite || x.frattura || !this.cosciente) return;
+    x.contatto.invitoAccettato = ora;
+  }
   contatta(insieme, minuti, ora = this.ora) {
     const x = this._relazione(this._comp), c = this.m.contatto;
     if (!insieme || !x || !this.cosciente || this.s.ritmo.dormiva) {
@@ -2698,6 +3209,23 @@ class Umano {
     if (!c.vicino || assenza > 0) c.inizio = inizio;
     c.vicino = Math.min(2000, (ora - c.inizio) / 6e4);
     c.ultimo = ora;
+    if (c.invitoAccettato != null) {
+      if (c.inizio > c.invitoAccettato || ora - c.invitoAccettato > 30 * 60000 || x.limite || x.frattura) {
+        delete c.invitoAccettato;
+      } else if (ora - c.invitoAccettato >= 5 * 60000) {
+        delete c.invitoAccettato;
+        if (c.ultimoIncontro == null || ora - c.ultimoIncontro >= 3 * 36e5) {
+          const r = x.rapporto;
+          r.affetto += (10 - r.affetto) * (.02 + .025 * this.s.temperamento.socialita);
+          r.fiducia += (10 - r.fiducia) * .02;
+          this._momento(r, 'Abbiamo scelto di passare del tempo insieme.');
+          if (c.ultimoIncontro == null) this.ricorda('Ho passato un po’ di tempo con ' + x.chi + '.', 4, 'gioia', this.luogoAttuale, ora);
+          c.ultimoIncontro = ora;
+          this._aggiornaCerchia(x);
+          this.scossa('ossitocina', 3);
+        }
+      }
+    }
     // La vicinanza rassicura se ci si fida. Dopo un torto può invece tenere in tensione.
     const disagio = x.frattura ? Math.min(2, x.frattura) : this.stileAttaccamento() === 'evitante' && c.vicino > 240 ? .5 : 0;
     const sollievo = disagio ? 0 : Math.max(0, x.rapporto.fiducia - 3) / 5;
@@ -3017,7 +3545,8 @@ class Umano {
     const m = this.m;
     const b = {
       bere: (55 - n.sete - f.acqua * .4) / 5 + this.s.organi.ipotalamo.sete,
-      mangiare: (52 - n.fame - f.stomaco * .6) / 5,
+      mangiare: (52 - n.fame - f.stomaco * .6) / 5 + this.s.organi.stomaco.grelina * 1.5
+        - this.s.organi.tenue.cck + 3 * this.s.organi.ipotalamo.deficit,
       scaldarsi: (46 - n.calore) / 4,
       rinfrescarsi: (n.calore - 65) / 3,
       appartarsi: (Math.max(f.vescica, f.intestino) - 48) / 5,
@@ -3163,28 +3692,83 @@ class Umano {
   // le ore di sonno arretrate e l'intontimento appena sveglio.
   // Cicli approssimativi. Il mondo dice quando dorme davvero, gli stimoli
   // esterni e il corpo determinano quanto di quel tempo lo ristora.
+  valutaRisveglio() {
+    const { sonno: s, fisiologia: f, corpo } = this.s;
+    if (Math.max(f.vescica,f.intestino) >= (s.fase === 'profondo' ? 95 : 89))
+      s.causa = f.vescica >= f.intestino ? 'la vescica piena' : 'lo stimolo intestinale';
+    else if (corpo.sete < 20 && f.acqua < 5) s.causa = 'la sete';
+    return s.causa;
+  }
   _sonno(dt, dorme, amb) {
     const s = this.s.sonno;
     if (!dorme) {
       if (s.durata) {
-        s.ultimaNotte = { durata: s.durata, riposo: s.riposo, fase: s.fase, fine: this.ora - dt * 60000 };
+        const fine = this.ora - dt * 60000;
+        const sogno = s.sognoInCorso;
+        if (sogno && this.cosciente && !(this.m.sogni.at(-1)?.t >= sogno.t)) {
+          const ricorda = s.fase === 'REM' ? 'tutto' : fine - sogno.t < 45 * 60000 ? 'frammenti' : 'niente';
+          this.sogna({ ...sogno, ricorda }, fine);
+        }
+        delete s.sognoInCorso;
+        s.ultimaNotte = { durata: s.durata, riposo: s.riposo, fase: s.fase, fine,
+          profondo: s.profondo, rem: s.rem, causa: s.causa };
+        if (s.causa && this.cosciente) {
+          s.risvegli.push({ ora: fine, causa: s.causa, fase: s.fase });
+          s.risvegli = s.risvegli.filter(x => fine - x.ora < 864e5).slice(-12);
+          this.annota('Si è svegliato per ' + s.causa + '.');
+        }
+        s.causa = '';
+        s.disturbo = s.profondo = s.rem = 0;
         s.durata = s.riposo = s.qualita = 0;
       }
       s.fase = this.cosciente ? 'veglia' : 'incoscienza';
       return 0;
     }
+    const inizio = this.ora - dt * 60000;
+    if (!s.periodo || inizio - s.periodo.fine > 45 * 60000) {
+      s.periodo = { inizio, fine:inizio, minuti:0, veglia:0, riposo:0, profondo:0, rem:0 };
+    }
+    const periodo = s.periodo;
+    periodo.veglia += Math.max(0, inizio - periodo.fine) / 60000;
+    periodo.minuti += dt;
+    periodo.fine = this.ora;
     s.durata += dt;
     const ciclo = Math.floor(s.durata / 90), minuto = s.durata % 90;
     const profondo = minuto >= 15 && minuto < Math.max(15, 52 - ciclo * 9);
     const rem = minuto >= Math.max(55, 78 - ciclo * 6);
+    if (rem && s.fase !== 'REM') this._sognoLocale(ciclo);
     s.fase = profondo ? 'profondo' : rem ? 'REM' : 'leggero';
+    if (profondo) s.profondo += dt;
+    if (rem) s.rem += dt;
     const rumore = Number.isFinite(amb.rumore) ? clamp(amb.rumore, 0, 1) : 0;
     const f = this.s.fisiologia;
     const stimolo = Math.max(0, f.vescica - 85, f.intestino - 85);
-    const disagio = this.agitazioneNotturna(this.ora) * .045 + this.s.febbre / 300 + rumore * .45 + stimolo / 100;
+    const luce = Number.isFinite(amb.luce) ? clamp(amb.luce, 0, 1) : 0;
+    const bagliore = Math.max(0, luce - .7) * this.s.sensibilita.vista;
+    const suono = Math.max(0, rumore - .45) * this.s.sensibilita.udito;
+    const stimolazione = (suono + bagliore) * (.8 + .4 * this.s.temperamento.sensibilita);
+    s.disturbo += (stimolazione - s.disturbo) * (1 - Math.exp(-dt / 6));
+    const soglia = (profondo ? .58 : rem ? .44 : .25) + Math.min(.12, this.s.ritmo.debito * .012);
+    const ultimo = s.risvegli.at(-1);
+    const adattato = ultimo && this.ora - ultimo.ora < 45 * 60000;
+    s.causa = s.disturbo > soglia && !adattato ? (suono >= bagliore ? 'il rumore' : 'la luce intensa') : '';
+    this.valutaRisveglio();
+    const disagio = this.agitazioneNotturna(this.ora) * .045 + this.s.febbre / 300 + rumore * .45 + stimolo / 100 + bagliore * .6;
     const qualita = clamp(1 - disagio, .15, 1);
+    periodo.riposo += dt * qualita;
+    if (profondo) periodo.profondo += dt;
+    if (rem) periodo.rem += dt;
     s.riposo += dt * qualita;
     s.qualita = s.riposo / s.durata;
+    if (profondo) {
+      const quota = 1 - Math.exp(-dt * qualita / 45);
+      for (const x of this.m.nozioni) {
+        if (x.daFissare < .001 || this.ora - x.t > 864e5) continue;
+        const fissato = quota * x.daFissare;
+        x.ore = Math.min(720, x.ore * (1 + fissato));
+        x.daFissare -= fissato;
+      }
+    }
     if (profondo || rem) {
       for (const [k, p] of Object.entries(this.m.pratica || {})) {
         if (!p.daFissare || this.ora - p.t > 864e5) continue;
@@ -3196,11 +3780,14 @@ class Umano {
     }
     return qualita;
   }
-  orologio(minuti, dorme) {
+  orologio(minuti, dorme, qualita = this.s.sonno.qualita) {
     const r = this.s.ritmo, h = minuti / 60;
+    const c = this.s.organi.cervello;
+    if (dorme) c.pressioneSonno *= Math.exp(-h * qualita / 4);
+    else c.pressioneSonno += (1 - c.pressioneSonno) * (1 - Math.exp(-h / 16));
     if (dorme) {
       r.sveglio = 0;
-      r.debito = Math.max(0, r.debito - h * this.s.sonno.qualita);
+      r.debito = Math.max(0, r.debito - h * qualita);
       r.dormiva = true;
       return;
     }
@@ -3218,7 +3805,9 @@ class Umano {
     const P = [[0, 3], [3, 1.5], [5, 1.5], [7, 4.5], [9, 6.8], [12, 7], [14, 5.6], [15.5, 6.2], [17, 7.4], [20, 6.6], [22, 5], [24, 3]]; // calo prima dell'alba e dopo pranzo
     const x = ((t % 24) + 24) % 24; let i = 0; while (P[i + 1][0] < x) i++;
     const circ = P[i][1] + (P[i + 1][1] - P[i][1]) * (x - P[i][0]) / (P[i + 1][0] - P[i][0]);
-    return clamp(circ - Math.max(0, r.debito - 2) * .35 - r.inerzia * 3.5 - Math.max(0, r.sveglio / 60 - 16) * .4, 0, 10);
+    const pressione = Math.max(0, this.s.organi.cervello.pressioneSonno - .5);
+    return clamp(circ - Math.max(0, r.debito - 2) * .35 - r.inerzia * 3.5 - pressione * 2
+      - Math.max(0, r.sveglio / 60 - 16) * .4, 0, 10);
   }
   statoVeglia(ora = this.ora) {
     const r = this.s.ritmo, v = this.vigilanza(ora), out = [];
@@ -3342,10 +3931,10 @@ class Umano {
   /* ---------- stanchezza decisionale ---------- */
   // Ogni scelta consuma un po' di lucidità; lo stress e il corpo in difficoltà la consumano di più.
   // Una mente affaticata prende scorciatoie, rimanda, si irrita, torna al familiare e non pensa al futuro.
-  affaticaMente(d) {
+  affaticaMente(d, routine = false) {
     const e = d.emozioni || {}, stress = ((e.paura || 0) + (e.rabbia || 0) + (e.tristezza || 0) + (e.vergogna || 0)) / 40, n = this.s.corpo;
     const corpo = (n.fame < 25 ? .15 : 0) + (n.energia < 25 ? .2 : 0) + (this.s.febbre > 40 ? .2 : 0);
-    let f = (this.m.faticaMentale || 0) + .3 + stress + corpo;
+    const f = (this.m.faticaMentale || 0) + (routine ? .04 : .3) + stress + corpo;
     this.m.faticaMentale = clamp(f, 0, 10);
   }
   statoMente() {
@@ -3509,7 +4098,7 @@ ${this._campiFacoltativi(w)}`;
     if (d.progetto && !m.progetti.includes(d.progetto)) { m.progetti.push(str(d.progetto, 160)); if (m.progetti.length > 4) m.progetti.shift(); }
     if (d.nome_luogo && d.nome_luogo.luogo && d.nome_luogo.nome) m.luoghi[d.nome_luogo.luogo] = str(d.nome_luogo.nome, 40);
     if (d.creazione) { m.creazioni.push({ txt: str(d.creazione, 200), luogo, t: ora }); if (m.creazioni.length > 24) m.creazioni.shift(); this.ricorda('Ho creato: ' + d.creazione, 6, '', luogo, ora); }
-    this.affaticaMente(d);
+    this.affaticaMente(d, contesto.routine === true);
     if (d.preoccupazione) this.preoccupa(d.preoccupazione, 5, ora);
     if (d.preoccupazione_sciolta) this.alleggerisci(ora, [d.preoccupazione_sciolta]);
     if (d.parole) this.registraParole(d.parole);

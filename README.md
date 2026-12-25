@@ -2,7 +2,7 @@
 
 ## Più persone sullo stesso PC
 
-Apri **[convivenza.html](convivenza.html)** in un browser moderno per osservare la comunità in locale, anche senza Node o una chiave API. Tieni nella stessa cartella `umano.js` e `comunita.js`. Scegli una persona per vedere le sue sensazioni, i parametri corporei, le relazioni e il ricordo più recente. I millisecondi indicano il tempo di calcolo dell’ultimo avanzamento, escluso il disegno della pagina. Il numero massimo selezionabile è un limite dell’interfaccia, non una misura delle prestazioni. Esporta il JSON prima di chiudere. Quando la scheda è in secondo piano il browser può rallentare la simulazione.
+Apri **[convivenza.html](convivenza.html)** in un browser moderno per osservare la comunità in locale, anche senza Node o una chiave API. Tieni nella stessa cartella `umano.js`, `attivita.js` e `comunita.js`. Scegli una persona per vedere le sue sensazioni, i parametri corporei, le relazioni e il ricordo più recente. I millisecondi indicano il tempo di calcolo dell’ultimo avanzamento, escluso il disegno della pagina. Il numero massimo selezionabile è un limite dell’interfaccia, non una misura delle prestazioni. Esporta il JSON prima di chiudere. Quando la scheda è in secondo piano il browser può rallentare la simulazione.
 
 Il motore e la funzione locale `scegli` sono in `comunita.js`. In modalità economica `limitePresenti` limita il numero di vicini esaminati per decisione a 12 per impostazione predefinita. Il contatore `personeNellaStanza` include anche chi sta decidendo.
 
@@ -12,6 +12,32 @@ Lo scenario usa regole locali semplici, frasi predefinite e risorse illimitate. 
 
 Per osservare il corpo senza un modello linguistico esegui `node corpo.mjs`.
 Il [registro numerato](MODIFICHE.md) elenca gli interventi recenti.
+
+## Percorsi a piedi
+
+Gli abitanti possono proporre appuntamenti a voce. L’accordo viene registrato se la risposta è compresa. Per simulare un accordo già preso usa `mondo.appuntamento('Ada', 'Elia', 'piazza', mondo.ora + 3600000)`. La funzione restituisce `false` se la destinazione o le persone non esistono, l’orario è passato o qualcuno ha già un appuntamento. Ogni abitante conserva un impegno alla volta. Il sonno e i bisogni urgenti possono farlo arrivare tardi. Dopo quindici minuti di tolleranza l’incontro è considerato mancato.
+
+Nella pagina locale scegli **Casa, piazza e parco** e crea una comunità, oppure usa `creaQuartiere(numero, ora)` da Node. La fontana in piazza offre acqua, il parco è privo di servizi e a casa si trovano anche cibo, bagno e letti. Ciascuno conserva fino a 32 luoghi osservati. Quando un bisogno richiede uno spostamento, la scelta locale confronta le strade note tenendo conto di distanza, pendenza e resistenza. Per definire le risorse di un ambiente usa `servizi: ['bevi','mangia','bagno','dormi']` o un sottoinsieme. Se omesso, il campo mantiene disponibili tutti i servizi.
+
+Per aggiungere una destinazione a una casa usa `mondo.ambienti.set('parco', { luce: .8 })` e poi `mondo.collega('casa', 'parco', 300, .05)`. La distanza è in metri e la pendenza cambia segno al ritorno. Gli abitanti possono scegliere una delle uscite visibili. Una decisione personalizzata può restituire `{ azione: 'cammina', destinazione: 'parco' }`. Il tragitto viene salvato e il tempo di arrivo è approssimato al passo della simulazione. La casa iniziale resta una stanza singola.
+
+## Attività domestiche
+
+Nella casa nuova ogni abitante può disegnare una casa o una barca, leggere brevi brani, fare il totale di tre spese o cucinare una zuppa. La scheda mostra la fase in corso e l’ultimo risultato di ogni attività. Abbassa la luce durante il disegno per osservare l’interruzione e rialzala per consentire la ripresa. Esportando il mondo si conservano anche i lavori in sospeso. Nei mondi precedenti puoi aggiungere `attivitaDisponibili: ['leggi','disegna','calcola','cucina']` alla stanza per abilitare tutte e quattro le attività.
+
+Per assegnare uno scontrino a un abitante libero in una casa con una sola persona, usa `mondo.avanza(1, () => ({ azione: 'calcola', spese: [199, 250, 84], durata: 1 }))`. Gli importi sono centesimi interi da 0 a 999999, per un massimo di 32 voci. Continua con `calcola` fino al primo risultato. L’abitante somma in colonna e poi separa euro e centesimi in ordine inverso. Se i totali divergono ripete il calcolo. Tre somme diverse lasciano una stima incerta. Solo l’osservatore confronta la risposta con il totale esatto.
+
+Una pentola contiene due porzioni. Chi mangia per primo consuma la quantità effettiva, gli altri trovano il resto o il pane della dispensa. I piatti sono rimossi dopo quattro ore simulate. Le materie prime restano illimitate. Le attività seguono modelli semplificati con durate, soglie e capacità convenzionali. In modalità economica la funzione locale arrotonda le durate ordinarie a multipli di cinque minuti, rispettando le reazioni di allarme. Puoi usare `mondo.economico = false` per disattivare il raggruppamento.
+
+Il terzo argomento di `mangia` può contenere `composizione: { acqua: .38, fibre: .12, proteine: .12, grassi: .08, sale: .55 }`. I primi quattro valori rappresentano frazioni del volume simulato, ridimensionate se superano in totale 1. Il residuo segue la via di assorbimento più rapida. Il sale è un indice separato tra 0 e 1. Le riserve, gli ormoni e i tempi di assorbimento sono approssimazioni per la simulazione, prive di validazione clinica.
+
+## Dialoghi facoltativi da Node
+
+La pagina e il comando standard funzionano in locale. Per riformulare alcune battute con un modello, installa `npm install @anthropic-ai/sdk`, configura `ANTHROPIC_API_KEY` nell’ambiente del processo, imposta `HOMUNCULUS_MODEL` sul modello disponibile per il tuo account ed esegui `node convivenza.mjs`. Con questa opzione il servizio riceve i nomi dei due personaggi, la battuta, emozione, socialità, fiducia e l’ultima frase compresa del destinatario, se presente. La chiave resta nel processo Node. Per tornare in locale rimuovi `HOMUNCULUS_MODEL`.
+
+La comunità condivide un client. Sono ammesse due richieste contemporanee, sei al minuto reale e 60 per avvio. Puoi cambiare il totale per avvio con `HOMUNCULUS_MAX_RICHIESTE`. Il budget di 6000 token al minuto è una stima preventiva basata sui byte e sui token riportati dal servizio. Le quote si applicano a una singola istanza di `Dialoghi`. Se gestisci più mondi nello stesso processo passa la stessa istanza a `mondo.avanzaConDialoghi(minuti, scegli, dialoghi)`. Altri processi con la stessa chiave hanno contatori indipendenti. Le chiamate possono comportare costi e rallentare l’orologio simulato. Dopo 3,5 secondi di attesa, in caso di errore o a quota esaurita, resta la battuta locale.
+
+Esegui `node --test comunita.test.mjs` per le prove senza rete e `node --expose-gc profilo.mjs 50 200 500` per misurare la simulazione locale sul tuo PC.
 
 ## I cinque sensi
 
@@ -89,3 +115,6 @@ Tutto il codice sta in `umano.js` e non dipende da nessun mondo: il mondo gli pa
 5. Salva `JSON.stringify(u.stato)` per ritrovarla com'era.
 
 `esempio.mjs` mostra tutto questo con l'SDK Anthropic.
+### Pasti interrotti
+
+La scelta autonoma usa `ritmoPasto: true`. La porzione viene servita subito e ingerita a gruppi di bocconi secondo il tempo simulato. La scheda distingue il lavoro previsto dai bocconi ingeriti. Un allarme può interrompere il pasto. L’abitante può riprenderlo nello stesso luogo entro quattro ore dalla preparazione. Se ordina altrove, abbandona il piatto precedente. Le chiamate dirette a `u.mangia` e le azioni personalizzate senza `ritmoPasto` restano immediate. Le durate e i coefficienti sono convenzioni della simulazione.

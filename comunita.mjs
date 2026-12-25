@@ -1,2 +1,2 @@
 import motore from './comunita.js';
-export const { Comunita, creaCasa, scegli } = motore;
+export const { Comunita, creaCasa, creaQuartiere, scegli } = motore;
